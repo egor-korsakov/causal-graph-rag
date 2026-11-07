@@ -48,6 +48,7 @@ Thumbs.db
 *.zip
 logs/
 parsed_output/
+test_mineru_temp*
 
 # Allow all publication figures and LaTeX assets
 !figures/**
