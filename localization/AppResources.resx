@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <!-- Application Branding -->
+  <data name="APP_TITLE" xml:space="preserve">
+    <value>Causal Graph ODE RAG</value>
+    <comment>Main header title</comment>
+  </data>
+  <data name="APP_SUBTITLE" xml:space="preserve">
+    <value>Wave Dynamics</value>
+    <comment>Top badge</comment>
+  </data>
+  <data name="APP_TAGLINE" xml:space="preserve">
+    <value>Continuous Backward Energy Diffusion: Symptom → Root Cause</value>
+    <comment>Header descriptive subtitle</comment>
+  </data>
+
+  <!-- Top Controls -->
+  <data name="BENCHMARK_SCENARIO" xml:space="preserve">
+    <value>Benchmark Scenario</value>
+    <comment>Scenario dropdown label</comment>
+  </data>
+  <data name="PARADIGM" xml:space="preserve">
+    <value>Paradigm</value>
+    <comment>Algorithm paradigm dropdown label</comment>
+  </data>
+  <data name="GRAPH_VIEW" xml:space="preserve">
+    <value>Graph View</value>
+    <comment>Graph view mode selector label</comment>
+  </data>
+  <data name="ACTIVE_SUBGRAPH" xml:space="preserve">
+    <value>Active Subgraph</value>
+    <comment>Subgraph button</comment>
+  </data>
+  <data name="FULL_GRAPH" xml:space="preserve">
+    <value>Full ({count} Nodes)</value>
+    <comment>Full graph button with count</comment>
+  </data>
+  <data name="RESET_VIEW" xml:space="preserve">
+    <value>Fit View</value>
+    <comment>Tooltip for fit view button</comment>
+  </data>
+  <data name="SPEED" xml:space="preserve">
+    <value>Speed</value>
+    <comment>Animation speed dropdown label</comment>
+  </data>
+
+  <!-- Paradigms -->
+  <data name="PARADIGM_LINEAR_ODE" xml:space="preserve">
+    <value>Linear Causal ODE (Directed Diffusion)</value>
+  </data>
+  <data name="PARADIGM_LOCAL_GRAPHRAG" xml:space="preserve">
+    <value>Local GraphRAG (2-Hop Expansion)</value>
+  </data>
+  <data name="PARADIGM_LOUVAIN_GRAPHRAG" xml:space="preserve">
+    <value>Louvain GraphRAG (Global Communities)</value>
+  </data>
+  <data name="PARADIGM_COSINE_RAG" xml:space="preserve">
+    <value>Naive Cosine RAG (Text Chunks)</value>
+  </data>
+
+  <!-- Scenario Card -->
+  <data name="RESEARCH_QUESTION" xml:space="preserve">
+    <value>Research Question</value>
+  </data>
+  <data name="TARGET_SYMPTOM" xml:space="preserve">
+    <value>Target Symptom</value>
+  </data>
+  <data name="GROUND_TRUTH_ROOT" xml:space="preserve">
+    <value>Ground Truth Root</value>
+  </data>
+  <data name="MASS_INVARIANT" xml:space="preserve">
+    <value>1ᵀ L_c = 0ᵀ (Mass Invariant)</value>
+  </data>
+  <data name="KRYLOV_LATENCY" xml:space="preserve">
+    <value>Krylov Latency</value>
+  </data>
+  <data name="VIEW_GT_EXPLANATION" xml:space="preserve">
+    <value>View Ground Truth Explanation</value>
+  </data>
+  <data name="LOADING_EXPLANATION" xml:space="preserve">
+    <value>Loading explanation...</value>
+  </data>
+  <data name="LOADING_QUESTION" xml:space="preserve">
+    <value>Loading question...</value>
+  </data>
+
+  <!-- Leaderboard -->
+  <data name="RETRIEVED_CAUSES" xml:space="preserve">
+    <value>Retrieved Causal Causes</value>
+  </data>
+  <data name="RANKED_BY_ENERGY" xml:space="preserve">
+    <value>Ranked by ∫ x(t) dt</value>
+  </data>
+  <data name="NO_NODES_RETRIEVED" xml:space="preserve">
+    <value>No nodes retrieved.</value>
+  </data>
+  <data name="RUNNING_SIMULATION" xml:space="preserve">
+    <value>Running diffusion simulation...</value>
+  </data>
+  <data name="BADGE_GOLDEN" xml:space="preserve">
+    <value>★ GROUND TRUTH CAUSAL PATH</value>
+  </data>
+  <data name="BADGE_HIGH" xml:space="preserve">
+    <value>▲ HIGH CAUSAL FLOW</value>
+  </data>
+  <data name="BADGE_MODERATE" xml:space="preserve">
+    <value>● MODERATE FLOW</value>
+  </data>
+  <data name="BADGE_CONTEXTUAL" xml:space="preserve">
+    <value>● CONTEXTUAL PASSAGE</value>
+  </data>
+  <data name="BADGE_LOCAL" xml:space="preserve">
+    <value>▲ 2-HOP LOCAL NEIGHBORHOOD</value>
+  </data>
+  <data name="BADGE_LOUVAIN" xml:space="preserve">
+    <value>○ LOUVAIN COMMUNITY CLUSTER</value>
+  </data>
+  <data name="BADGE_PRIMARY_EVIDENCE" xml:space="preserve">
+    <value>★ PRIMARY EVIDENCE PASSAGE</value>
+  </data>
+  <data name="BADGE_TEXT_PASSAGE" xml:space="preserve">
+    <value>● TEXT PASSAGE</value>
+  </data>
+  <data name="CAUSE_PILL" xml:space="preserve">
+    <value>CAUSE</value>
+  </data>
+  <data name="SEED_PILL" xml:space="preserve">
+    <value>SEED</value>
+  </data>
+
+  <!-- Node Inspector -->
+  <data name="INSPECTED_ENTITY" xml:space="preserve">
+    <value>Inspected Entity</value>
+  </data>
+  <data name="IN_DEGREE" xml:space="preserve">
+    <value>In-Degree</value>
+  </data>
+  <data name="OUT_DEGREE" xml:space="preserve">
+    <value>Out-Degree</value>
+  </data>
+  <data name="CAUSES_IN" xml:space="preserve">
+    <value>Causes (In)</value>
+  </data>
+  <data name="EFFECTS_OUT" xml:space="preserve">
+    <value>Effects (Out)</value>
+  </data>
+  <data name="CHUNK_LABEL" xml:space="preserve">
+    <value>Chunk</value>
+  </data>
+  <data name="NO_CHUNK_MATCH" xml:space="preserve">
+    <value>No direct text chunk match.</value>
+  </data>
+
+  <!-- Legend & Bottom Deck -->
+  <data name="LEGEND_SYMPTOM" xml:space="preserve">
+    <value>Observed Symptom (x₀=1.0)</value>
+  </data>
+  <data name="LEGEND_CAUSE" xml:space="preserve">
+    <value>True Root Cause</value>
+  </data>
+  <data name="LEGEND_WAVEFRONT" xml:space="preserve">
+    <value>Active Wavefront</value>
+  </data>
+  <data name="LEGEND_BACKBONE" xml:space="preserve">
+    <value>Ground Truth Causal Backbone</value>
+  </data>
+  <data name="LEGEND_HINT" xml:space="preserve">
+    <value>Press Space to Play/Pause | Drag to pan, scroll to zoom</value>
+  </data>
+  <data name="STEP_LABEL" xml:space="preserve">
+    <value>Step {step} / {total}</value>
+  </data>
+
+  <!-- Context Logger & LLM Prompts -->
+  <data name="PROMPT_HEADER" xml:space="preserve">
+    <value>=== RETRIEVED CONTEXT FOR CAUSAL REASONING ===</value>
+  </data>
+  <data name="PROMPT_RELATIONS_HEADER" xml:space="preserve">
+    <value>### Directed Causal Relations (Knowledge Graph - Ranked by Informativeness):</value>
+  </data>
+  <data name="PROMPT_RELATIONS_NONE_COSINE" xml:space="preserve">
+    <value>### Directed Causal Relations: [None retrieved - Naive Cosine RAG operates strictly on unstructured text passages]</value>
+  </data>
+  <data name="PROMPT_RELATIONS_NONE" xml:space="preserve">
+    <value>### Directed Causal Relations: [None retrieved]</value>
+  </data>
+  <data name="PROMPT_CHUNKS_HEADER" xml:space="preserve">
+    <value>### Evidentiary Document Text Chunks (Ranked by Causal Relevance):</value>
+  </data>
+  <data name="PROMPT_CHUNKS_NONE" xml:space="preserve">
+    <value>### Evidentiary Document Text Chunks: [None retrieved]</value>
+  </data>
+  <data name="CHUNK_FORMAT" xml:space="preserve">
+    <value>[Chunk #{chunk_id} | Score: {score:.2f} | {badge} | Density: {density:.2f} | Sim: {sim:.2f} | Matched: {entities}]</value>
+  </data>
+  <data name="REPORT_TITLE" xml:space="preserve">
+    <value>Causal RAG Context Retrieval Audit Report</value>
+  </data>
+  <data name="TOTAL_TRACES" xml:space="preserve">
+    <value>Total Recorded Traces</value>
+  </data>
+  <data name="GENERATED_TIME" xml:space="preserve">
+    <value>Generated</value>
+  </data>
+  <data name="REPORT_INTRO" xml:space="preserve">
+    <value>This report documents the exact causal relations and text chunks injected into the LLM context across retrieval paradigms and hyperparameter configurations.</value>
+  </data>
+  <data name="METHOD_LABEL" xml:space="preserve">
+    <value>Method</value>
+  </data>
+  <data name="METRICS_LABEL" xml:space="preserve">
+    <value>Metrics</value>
+  </data>
+  <data name="RETRIEVED_ENTITIES" xml:space="preserve">
+    <value>Retrieved Entities (in rank order):</value>
+  </data>
+  <data name="RETRIEVED_RELATIONS_COUNT" xml:space="preserve">
+    <value>Retrieved Causal Relations ({count} edges):</value>
+  </data>
+  <data name="RETRIEVED_CHUNKS_COUNT" xml:space="preserve">
+    <value>Retrieved Document Chunks ({count} chunks):</value>
+  </data>
+  <data name="VIEW_EXACT_CONTEXT" xml:space="preserve">
+    <value>View Exact Formatted LLM Context String</value>
+  </data>
+  <data name="NONE_CONNECTED" xml:space="preserve">
+    <value>No causal graph edges connected these entities.</value>
+  </data>
+  <data name="NONE_CHUNKS_MAPPED" xml:space="preserve">
+    <value>No text chunks mapped to these entities.</value>
+  </data>
+
+  <!-- Answers & Glossary -->
+  <data name="EXPECTED_ANSWER" xml:space="preserve">
+    <value>Ground Truth Reference Answer</value>
+  </data>
+  <data name="GENERATED_ANSWER" xml:space="preserve">
+    <value>Generated LLM Response</value>
+  </data>
+  <data name="GLOSSARY_TITLE" xml:space="preserve">
+    <value>Academic Methodology &amp; Metric Glossary</value>
+  </data>
+  <data name="GLOSSARY_GROUND_TRUTH_TITLE" xml:space="preserve">
+    <value>Ground Truth Causal Path</value>
+  </data>
+  <data name="GLOSSARY_GROUND_TRUTH_DESC" xml:space="preserve">
+    <value>The gold-standard causal sequence connecting root causes to target symptoms verified against the source literature.</value>
+  </data>
+  <data name="GLOSSARY_CAUSAL_FLOW_TITLE" xml:space="preserve">
+    <value>Causal Energy Flow</value>
+  </data>
+  <data name="GLOSSARY_CAUSAL_FLOW_DESC" xml:space="preserve">
+    <value>Dynamic flux of informational potential across edge (u, v) under backward continuous heat diffusion: Flow = sqrt(x_u * x_v) * w_uv.</value>
+  </data>
+  <data name="GLOSSARY_INFORMATIVENESS_TITLE" xml:space="preserve">
+    <value>Composite Informativeness Score</value>
+  </data>
+  <data name="GLOSSARY_INFORMATIVENESS_DESC" xml:space="preserve">
+    <value>Weighted ranking metric: 40% Causal Flow + 35% Causal Path Membership + 25% Structural Edge Weight.</value>
+  </data>
+  <data name="GLOSSARY_LOUVAIN_TITLE" xml:space="preserve">
+    <value>Louvain Community Cluster</value>
+  </data>
+  <data name="GLOSSARY_LOUVAIN_DESC" xml:space="preserve">
+    <value>Undirected topological partition obtained by Newman-Girvan modularity optimization. Groups dense topical subgraphs based on word co-occurrence rather than directed causal dependency.</value>
+  </data>
+  <data name="GLOSSARY_LOCAL_TITLE" xml:space="preserve">
+    <value>2-Hop Local Neighborhood</value>
+  </data>
+  <data name="GLOSSARY_LOCAL_DESC" xml:space="preserve">
+    <value>Subgraph induced by query seed entities and their immediate 1- and 2-hop topological neighbors.</value>
+  </data>
+</root>

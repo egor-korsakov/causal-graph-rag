@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <!-- Application Branding -->
+  <data name="APP_TITLE" xml:space="preserve">
+    <value>Causal Graph ODE RAG</value>
+    <comment>Заголовок приложения</comment>
+  </data>
+  <data name="APP_SUBTITLE" xml:space="preserve">
+    <value>Волновая динамика</value>
+    <comment>Бейдж в шапке</comment>
+  </data>
+  <data name="APP_TAGLINE" xml:space="preserve">
+    <value>Непрерывная обратная диффузия энергии: Следствие → Причина</value>
+    <comment>Подзаголовок шапки</comment>
+  </data>
+
+  <!-- Top Controls -->
+  <data name="BENCHMARK_SCENARIO" xml:space="preserve">
+    <value>Сценарий бенчмарка</value>
+    <comment>Метка выбора сценария</comment>
+  </data>
+  <data name="PARADIGM" xml:space="preserve">
+    <value>Парадигма RAG</value>
+    <comment>Метка выбора парадигмы</comment>
+  </data>
+  <data name="GRAPH_VIEW" xml:space="preserve">
+    <value>Вид графа</value>
+    <comment>Метка переключения вида</comment>
+  </data>
+  <data name="ACTIVE_SUBGRAPH" xml:space="preserve">
+    <value>Активный подграф</value>
+    <comment>Кнопка подграфа</comment>
+  </data>
+  <data name="FULL_GRAPH" xml:space="preserve">
+    <value>Полный ({count} вершин)</value>
+    <comment>Кнопка полного графа</comment>
+  </data>
+  <data name="RESET_VIEW" xml:space="preserve">
+    <value>Вписать граф</value>
+    <comment>Подсказка центрирования</comment>
+  </data>
+  <data name="SPEED" xml:space="preserve">
+    <value>Скорость</value>
+    <comment>Метка скорости</comment>
+  </data>
+
+  <!-- Paradigms -->
+  <data name="PARADIGM_LINEAR_ODE" xml:space="preserve">
+    <value>Линейная каузальная ОДУ (Направленная диффузия)</value>
+  </data>
+  <data name="PARADIGM_LOCAL_GRAPHRAG" xml:space="preserve">
+    <value>Локальный GraphRAG (2-шаговое расширение)</value>
+  </data>
+  <data name="PARADIGM_LOUVAIN_GRAPHRAG" xml:space="preserve">
+    <value>Louvain GraphRAG (Глобальные сообщества)</value>
+  </data>
+  <data name="PARADIGM_COSINE_RAG" xml:space="preserve">
+    <value>Naive Cosine RAG (Текстовые чанки)</value>
+  </data>
+
+  <!-- Scenario Card -->
+  <data name="RESEARCH_QUESTION" xml:space="preserve">
+    <value>Исследовательский вопрос</value>
+  </data>
+  <data name="TARGET_SYMPTOM" xml:space="preserve">
+    <value>Целевое следствие (симптом)</value>
+  </data>
+  <data name="GROUND_TRUTH_ROOT" xml:space="preserve">
+    <value>Истинная первопричина</value>
+  </data>
+  <data name="MASS_INVARIANT" xml:space="preserve">
+    <value>1ᵀ L_c = 0ᵀ (Инвариант сохранения массы)</value>
+  </data>
+  <data name="KRYLOV_LATENCY" xml:space="preserve">
+    <value>Задержка Крылова</value>
+  </data>
+  <data name="VIEW_GT_EXPLANATION" xml:space="preserve">
+    <value>Показать эталонное объяснение</value>
+  </data>
+  <data name="LOADING_EXPLANATION" xml:space="preserve">
+    <value>Загрузка объяснения...</value>
+  </data>
+  <data name="LOADING_QUESTION" xml:space="preserve">
+    <value>Загрузка вопроса...</value>
+  </data>
+
+  <!-- Leaderboard -->
+  <data name="RETRIEVED_CAUSES" xml:space="preserve">
+    <value>Извлечённые причины</value>
+  </data>
+  <data name="RANKED_BY_ENERGY" xml:space="preserve">
+    <value>Ранжировано по ∫ x(t) dt</value>
+  </data>
+  <data name="NO_NODES_RETRIEVED" xml:space="preserve">
+    <value>Вершины не извлечены.</value>
+  </data>
+  <data name="RUNNING_SIMULATION" xml:space="preserve">
+    <value>Выполняется моделирование диффузии...</value>
+  </data>
+  <data name="BADGE_GOLDEN" xml:space="preserve">
+    <value>★ ЭТАЛОННАЯ КАУЗАЛЬНАЯ СВЯЗЬ</value>
+  </data>
+  <data name="BADGE_HIGH" xml:space="preserve">
+    <value>▲ ВЫСОКИЙ КАУЗАЛЬНЫЙ ПОТОК</value>
+  </data>
+  <data name="BADGE_MODERATE" xml:space="preserve">
+    <value>● УМЕРЕННЫЙ ПОТОК</value>
+  </data>
+  <data name="BADGE_CONTEXTUAL" xml:space="preserve">
+    <value>● ФОНОВЫЙ КОНТЕКСТ</value>
+  </data>
+  <data name="BADGE_LOCAL" xml:space="preserve">
+    <value>▲ ЛОКАЛЬНОЕ СОСЕДСТВО (2-HOP)</value>
+  </data>
+  <data name="BADGE_LOUVAIN" xml:space="preserve">
+    <value>○ КЛАСТЕР СООБЩЕСТВА LOUVAIN</value>
+  </data>
+  <data name="BADGE_PRIMARY_EVIDENCE" xml:space="preserve">
+    <value>★ КЛЮЧЕВОЙ ДОКАЗАТЕЛЬНЫЙ ФРАГМЕНТ</value>
+  </data>
+  <data name="BADGE_TEXT_PASSAGE" xml:space="preserve">
+    <value>● ТЕКСТОВЫЙ ПАССАЖ</value>
+  </data>
+  <data name="CAUSE_PILL" xml:space="preserve">
+    <value>ПРИЧИНА</value>
+  </data>
+  <data name="SEED_PILL" xml:space="preserve">
+    <value>СИМПТОМ</value>
+  </data>
+
+  <!-- Node Inspector -->
+  <data name="INSPECTED_ENTITY" xml:space="preserve">
+    <value>Инспектируемая сущность</value>
+  </data>
+  <data name="IN_DEGREE" xml:space="preserve">
+    <value>Входная степень</value>
+  </data>
+  <data name="OUT_DEGREE" xml:space="preserve">
+    <value>Выходная степень</value>
+  </data>
+  <data name="CAUSES_IN" xml:space="preserve">
+    <value>Причины (вход)</value>
+  </data>
+  <data name="EFFECTS_OUT" xml:space="preserve">
+    <value>Следствия (выход)</value>
+  </data>
+  <data name="CHUNK_LABEL" xml:space="preserve">
+    <value>Чанк</value>
+  </data>
+  <data name="NO_CHUNK_MATCH" xml:space="preserve">
+    <value>Нет прямого сопоставления с текстовым чанком.</value>
+  </data>
+
+  <!-- Legend & Bottom Deck -->
+  <data name="LEGEND_SYMPTOM" xml:space="preserve">
+    <value>Наблюдаемый симптом (x₀=1.0)</value>
+  </data>
+  <data name="LEGEND_CAUSE" xml:space="preserve">
+    <value>Истинная первопричина</value>
+  </data>
+  <data name="LEGEND_WAVEFRONT" xml:space="preserve">
+    <value>Активный волновой фронт</value>
+  </data>
+  <data name="LEGEND_BACKBONE" xml:space="preserve">
+    <value>Эталонная каузальная траектория (Ground Truth Backbone)</value>
+  </data>
+  <data name="LEGEND_HINT" xml:space="preserve">
+    <value>Пробел: Старт/Пауза | Перетаскивание: панорама, колесо: зум</value>
+  </data>
+  <data name="STEP_LABEL" xml:space="preserve">
+    <value>Шаг {step} / {total}</value>
+  </data>
+
+  <!-- Context Logger & LLM Prompts -->
+  <data name="PROMPT_HEADER" xml:space="preserve">
+    <value>=== ИЗВЛЕЧЁННЫЙ КОНТЕКСТ ДЛЯ КАУЗАЛЬНОГО РАССУЖДЕНИЯ ===</value>
+  </data>
+  <data name="PROMPT_RELATIONS_HEADER" xml:space="preserve">
+    <value>### Направленные причинно-следственные связи (Граф знаний - Ранжировано по информативности):</value>
+  </data>
+  <data name="PROMPT_RELATIONS_NONE_COSINE" xml:space="preserve">
+    <value>### Направленные причинно-следственные связи: [Не извлечены - Naive Cosine RAG работает исключительно с неструктурированными текстовыми пассажами]</value>
+  </data>
+  <data name="PROMPT_RELATIONS_NONE" xml:space="preserve">
+    <value>### Направленные причинно-следственные связи: [Не извлечены]</value>
+  </data>
+  <data name="PROMPT_CHUNKS_HEADER" xml:space="preserve">
+    <value>### Доказательные текстовые фрагменты документа (Ранжировано по каузальной релевантности):</value>
+  </data>
+  <data name="PROMPT_CHUNKS_NONE" xml:space="preserve">
+    <value>### Доказательные текстовые фрагменты документа: [Не извлечены]</value>
+  </data>
+  <data name="CHUNK_FORMAT" xml:space="preserve">
+    <value>[Фрагмент #{chunk_id} | Оценка: {score:.2f} | {badge} | Плотность: {density:.2f} | Сходство: {sim:.2f} | Сопоставлено: {entities}]</value>
+  </data>
+  <data name="REPORT_TITLE" xml:space="preserve">
+    <value>Отчёт аудита контекста извлечения Causal RAG</value>
+  </data>
+  <data name="TOTAL_TRACES" xml:space="preserve">
+    <value>Всего записанных трассировок</value>
+  </data>
+  <data name="GENERATED_TIME" xml:space="preserve">
+    <value>Сформировано</value>
+  </data>
+  <data name="REPORT_INTRO" xml:space="preserve">
+    <value>Данный отчёт фиксирует конкретные причинно-следственные связи и текстовые чанки, переданные в контекст LLM, для всех парадигм извлечения и конфигураций гиперпараметров.</value>
+  </data>
+  <data name="METHOD_LABEL" xml:space="preserve">
+    <value>Метод</value>
+  </data>
+  <data name="METRICS_LABEL" xml:space="preserve">
+    <value>Метрики</value>
+  </data>
+  <data name="RETRIEVED_ENTITIES" xml:space="preserve">
+    <value>Извлечённые сущности (в порядке ранжирования):</value>
+  </data>
+  <data name="RETRIEVED_RELATIONS_COUNT" xml:space="preserve">
+    <value>Извлечённые причинно-следственные связи ({count} рёбер):</value>
+  </data>
+  <data name="RETRIEVED_CHUNKS_COUNT" xml:space="preserve">
+    <value>Извлечённые текстовые фрагменты документа ({count} чанков):</value>
+  </data>
+  <data name="VIEW_EXACT_CONTEXT" xml:space="preserve">
+    <value>Показать точную строку контекста для LLM</value>
+  </data>
+  <data name="NONE_CONNECTED" xml:space="preserve">
+    <value>Нет рёбер графа знаний, соединяющих эти сущности.</value>
+  </data>
+  <data name="NONE_CHUNKS_MAPPED" xml:space="preserve">
+    <value>Нет текстовых чанков, сопоставленных с этими сущностями.</value>
+  </data>
+
+  <!-- Answers & Glossary -->
+  <data name="EXPECTED_ANSWER" xml:space="preserve">
+    <value>Ожидаемый эталонный ответ (Ground Truth Reference)</value>
+  </data>
+  <data name="GENERATED_ANSWER" xml:space="preserve">
+    <value>Фактический ответ LLM (Generated LLM Response)</value>
+  </data>
+  <data name="GLOSSARY_TITLE" xml:space="preserve">
+    <value>Методологический глоссарий и академические термины</value>
+  </data>
+  <data name="GLOSSARY_GROUND_TRUTH_TITLE" xml:space="preserve">
+    <value>Эталонная каузальная связь (Ground Truth Causal Path)</value>
+  </data>
+  <data name="GLOSSARY_GROUND_TRUTH_DESC" xml:space="preserve">
+    <value>Верифицированная в исходной научной статье причинно-следственная траектория от фундаментальной причины к наблюдаемому симптому.</value>
+  </data>
+  <data name="GLOSSARY_CAUSAL_FLOW_TITLE" xml:space="preserve">
+    <value>Каузальный поток энергии (Causal Energy Flow)</value>
+  </data>
+  <data name="GLOSSARY_CAUSAL_FLOW_DESC" xml:space="preserve">
+    <value>Динамический поток информационного потенциала вдоль ребра (u, v) при обратной непрерывной тепловой диффузии: Flow = sqrt(x_u * x_v) * w_uv.</value>
+  </data>
+  <data name="GLOSSARY_INFORMATIVENESS_TITLE" xml:space="preserve">
+    <value>Информативность связи (Composite Informativeness)</value>
+  </data>
+  <data name="GLOSSARY_INFORMATIVENESS_DESC" xml:space="preserve">
+    <value>Интегральная оценка ценности связи для ответа: 40% Каузальный поток + 35% Принадлежность эталонному пути + 25% Вес ребра графа.</value>
+  </data>
+  <data name="GLOSSARY_LOUVAIN_TITLE" xml:space="preserve">
+    <value>Кластер сообщества Louvain</value>
+  </data>
+  <data name="GLOSSARY_LOUVAIN_DESC" xml:space="preserve">
+    <value>Топологическое разбиение ненаправленного графа по максимизации модулярности Ньюмана-Гирвана. Группирует плотные тематические острова (например, оптимизация и гиперпараметры), не учитывая направленные межмодульные причинные цепочки.</value>
+  </data>
+  <data name="GLOSSARY_LOCAL_TITLE" xml:space="preserve">
+    <value>Локальное соседство (2-hop Local Neighborhood)</value>
+  </data>
+  <data name="GLOSSARY_LOCAL_DESC" xml:space="preserve">
+    <value>Эгоцентрический подграф, составленный из начальных сущностей и их смежных графовых соседей на расстоянии 1–2 шагов.</value>
+  </data>
+</root>

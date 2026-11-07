@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Causal Graph ODE RAG - Wave Dynamics Visualizer</title>
+    <!-- Tailwind CSS (via CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Cytoscape.js (Local offline bundle with CDN fallback) -->
+    <script src="/static/cytoscape.min.js"></script>
+    <script>
+        if (typeof cytoscape === "undefined") {
+            document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"><\/script>');
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #0b0f19;
+            color: #f1f5f9;
+            overflow: hidden;
+        }
+
+        .mono-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        #cy {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            background: radial-gradient(circle at 50% 50%, #111827 0%, #080c14 100%);
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        /* Glowing pulses */
+        @keyframes pulse-gold {
+            0%, 100% { box-shadow: 0 0 15px rgba(245, 158, 11, 0.4); }
+            50% { box-shadow: 0 0 25px rgba(245, 158, 11, 0.8); }
+        }
+
+        .glow-gold {
+            animation: pulse-gold 2s infinite ease-in-out;
+        }
+
+        .badge-golden { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.5); }
+        .badge-high { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.5); }
+        .badge-context { background: rgba(148, 163, 184, 0.1); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); }
+
+        /* Slider thumb custom styling */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            box-shadow: 0 0 10px #0284c7;
+            cursor: pointer;
+            margin-top: -6px;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            background: #1e293b;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen relative select-none">
+
+    <!-- Cytoscape Graph Canvas -->
+    <div id="cy"></div>
+
+    <!-- Top Navigation & Controls Header -->
+    <header class="absolute top-4 left-4 right-4 z-20 flex flex-wrap items-center justify-between gap-4 bg-slate-900/85 backdrop-blur-md px-5 py-3.5 rounded-xl border border-slate-800 shadow-2xl">
+        <div class="flex items-center space-x-3.5">
+            <div class="w-10 h-10 rounded-lg bg-gradient-to-tr from-amber-500 via-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                <svg class="w-6 h-6 text-slate-950 font-bold" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+            </div>
+            <div>
+                <div class="flex items-center space-x-2">
+                    <h1 class="text-base font-bold text-white tracking-wide" data-i18n="APP_TITLE">Causal Graph ODE RAG</h1>
+                    <span id="badgeSubtitle" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-cyan-950 text-cyan-400 border border-cyan-800" data-i18n="APP_SUBTITLE">Wave Dynamics</span>
+                </div>
+                <p id="hdrTagline" class="text-xs text-slate-400" data-i18n="APP_TAGLINE">Continuous Backward Energy Diffusion: Symptom &rarr; Root Cause</p>
+            </div>
+        </div>
+
+        <!-- Query, Algorithm Selector & Controls -->
+        <div class="flex items-center space-x-3">
+            
+            <!-- Language Switcher Toggle -->
+            <div class="flex flex-col">
+                <label class="text-[10px] uppercase font-semibold text-slate-400 tracking-wider">Lang / Язык</label>
+                <div class="flex items-center bg-slate-950 p-0.5 rounded-lg border border-slate-800">
+                    <button id="btnLangEn" onclick="switchLanguage('en')" class="px-2.5 py-1 text-xs rounded font-bold transition bg-cyan-600 text-white shadow">EN</button>
+                    <button id="btnLangRu" onclick="switchLanguage('ru')" class="px-2.5 py-1 text-xs rounded font-bold transition text-slate-400 hover:text-white">RU</button>
+                </div>
+            </div>
+
+            <!-- Scenario Dropdown -->
+            <div class="flex flex-col">
+                <label class="text-[10px] uppercase font-semibold text-slate-400 tracking-wider" data-i18n="BENCHMARK_SCENARIO">Benchmark Scenario</label>
+                <select id="querySelect" onchange="onQueryChange()" class="bg-slate-950 text-xs text-slate-200 border border-slate-700 rounded-lg px-3 py-1.5 focus:outline-none focus:border-cyan-500 max-w-[320px] truncate">
+                    <option value="">Loading queries...</option>
+                </select>
+            </div>
+
+            <!-- Algorithm Paradigm -->
+            <div class="flex flex-col">
+                <label class="text-[10px] uppercase font-semibold text-slate-400 tracking-wider" data-i18n="PARADIGM">Paradigm</label>
+                <select id="methodSelect" onchange="runSimulation()" class="bg-slate-950 text-xs text-slate-200 border border-slate-700 rounded-lg px-3 py-1.5 focus:outline-none focus:border-cyan-500">
+                    <option value="linear_ode" selected id="optLinearOde" data-i18n="PARADIGM_LINEAR_ODE">Linear Causal ODE (Directed Diffusion)</option>
+                    <option value="local_graphrag" id="optLocalGraphrag" data-i18n="PARADIGM_LOCAL_GRAPHRAG">Local GraphRAG (2-Hop Expansion)</option>
+                    <option value="louvain_graphrag" id="optLouvainGraphrag" data-i18n="PARADIGM_LOUVAIN_GRAPHRAG">Louvain GraphRAG (Global Communities)</option>
+                    <option value="cosine_rag" id="optCosineRag" data-i18n="PARADIGM_COSINE_RAG">Naive Cosine RAG (Text Chunks)</option>
+                </select>
+            </div>
+
+            <!-- Graph View Toggle -->
+            <div class="flex flex-col">
+                <label class="text-[10px] uppercase font-semibold text-slate-400 tracking-wider" data-i18n="GRAPH_VIEW">Graph View</label>
+                <div class="flex items-center bg-slate-950 p-0.5 rounded-lg border border-slate-800">
+                    <button id="btnViewSubgraph" onclick="toggleSubgraphView(true)" class="px-2.5 py-1 text-xs rounded font-medium bg-cyan-600 text-white shadow" data-i18n="ACTIVE_SUBGRAPH">Active Subgraph</button>
+                    <button id="btnViewFull" onclick="toggleSubgraphView(false)" class="px-2.5 py-1 text-xs rounded font-medium text-slate-400 hover:text-white" data-i18n="FULL_GRAPH">Full (209 Nodes)</button>
+                </div>
+            </div>
+
+            <!-- Fit View Button -->
+            <button onclick="resetGraphView()" title="Fit View" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg border border-slate-700 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" /></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Left Overlay: Scenario Overview & Conservation Law Panel -->
+    <div id="scenarioPanel" class="absolute top-24 left-4 z-20 w-80 bg-slate-900/90 backdrop-blur-md p-4 rounded-xl border border-slate-800 shadow-2xl flex flex-col gap-3 transition-all">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-400" id="queryCategory">Category</span>
+            <span class="mono-font text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300" id="queryIdBadge">C-01</span>
+        </div>
+        
+        <div>
+            <div class="text-[11px] uppercase font-semibold text-slate-400" data-i18n="RESEARCH_QUESTION">Research Question</div>
+            <div class="text-xs font-semibold text-slate-100 mt-0.5 leading-snug" id="queryText" data-i18n="LOADING_QUESTION">Loading question...</div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-950 p-2 rounded-lg border border-slate-800">
+                <div class="text-[10px] uppercase font-semibold text-rose-400 flex items-center space-x-1">
+                    <span data-i18n="TARGET_SYMPTOM">Target Symptom</span>
+                </div>
+                <div class="font-medium text-slate-200 mt-0.5 truncate text-[11px]" id="symptomName">--</div>
+            </div>
+            <div class="bg-slate-950 p-2 rounded-lg border border-slate-800">
+                <div class="text-[10px] uppercase font-semibold text-amber-400 flex items-center space-x-1">
+                    <span data-i18n="GROUND_TRUTH_ROOT">Ground Truth Root</span>
+                </div>
+                <div class="font-medium text-slate-200 mt-0.5 truncate text-[11px]" id="causeName">--</div>
+            </div>
+        </div>
+
+        <!-- Conservation Law & Physics Badge -->
+        <div class="bg-gradient-to-r from-slate-950 to-slate-900 p-2.5 rounded-lg border border-cyan-900/40 flex items-center justify-between">
+            <div>
+                <div class="text-[10px] uppercase tracking-wider text-cyan-400 font-bold" data-i18n="MASS_INVARIANT">1ᵀ L_c = 0ᵀ (Mass Invariant)</div>
+                <div class="mono-font text-xs text-white font-semibold flex items-center space-x-1.5 mt-0.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="conservationSum">1.0000000</span>
+                    <span class="text-[10px] text-slate-500">(±0.00)</span>
+                </div>
+            </div>
+            <div class="text-right">
+                <div class="text-[10px] text-slate-400" data-i18n="KRYLOV_LATENCY">Krylov Latency</div>
+                <div class="mono-font text-xs text-cyan-300 font-bold" id="latencyDisplay">18.4 ms</div>
+            </div>
+        </div>
+
+        <!-- Answer Comparison Panel (Ground Truth vs Generated Answer) -->
+        <div class="flex flex-col gap-2 pt-2 border-t border-slate-800">
+            <!-- Ground Truth Reference Answer -->
+            <details class="text-xs text-slate-400 group">
+                <summary class="cursor-pointer hover:text-slate-200 flex items-center justify-between font-medium">
+                    <span class="text-amber-400 font-semibold flex items-center space-x-1" data-i18n="EXPECTED_ANSWER">Ground Truth Reference Answer</span>
+                    <span class="text-[10px] group-open:rotate-180 transition-transform">&darr;</span>
+                </summary>
+                <div class="mt-1.5 p-2 bg-slate-950 rounded border border-amber-900/40 text-[11px] leading-relaxed text-amber-100 max-h-32 overflow-y-auto" id="refAnswerText" data-i18n="LOADING_EXPLANATION">
+                    Loading explanation...
+                </div>
+            </details>
+
+            <!-- Generated LLM Answer -->
+            <details open class="text-xs text-slate-400 group">
+                <summary class="cursor-pointer hover:text-slate-200 flex items-center justify-between font-medium">
+                    <span class="text-cyan-400 font-semibold flex items-center space-x-1" data-i18n="GENERATED_ANSWER">Generated LLM Response</span>
+                    <span class="text-[10px] group-open:rotate-180 transition-transform">&darr;</span>
+                </summary>
+                <div class="mt-1.5 p-2 bg-slate-950 rounded border border-cyan-900/40 text-[11px] leading-relaxed text-cyan-100 max-h-36 overflow-y-auto" id="genAnswerText">
+                    Run simulation to generate answer...
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <!-- Right Overlay: Live Energy Leaderboard & Causal Backbone -->
+    <div id="leaderboardPanel" class="absolute top-24 right-4 z-20 w-84 bg-slate-900/90 backdrop-blur-md p-4 rounded-xl border border-slate-800 shadow-2xl flex flex-col gap-3 max-h-[calc(100vh-210px)] overflow-hidden">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <div class="flex items-center space-x-2">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-200" data-i18n="RETRIEVED_CAUSES">Retrieved Causal Causes</span>
+            </div>
+            <span class="text-[10px] text-slate-400" data-i18n="RANKED_BY_ENERGY">Ranked by ∫ x(t) dt</span>
+        </div>
+
+        <div class="overflow-y-auto space-y-2 pr-1" id="rankedListContainer">
+            <div class="text-center py-8 text-xs text-slate-500" data-i18n="RUNNING_SIMULATION">Running diffusion simulation...</div>
+        </div>
+
+        <!-- Node Details Drawer (when node clicked) -->
+        <div id="nodeDetailCard" class="hidden border-t border-slate-800 pt-2 flex flex-col gap-1.5 bg-slate-950/80 p-2.5 rounded-lg border">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] uppercase font-bold text-cyan-400" data-i18n="INSPECTED_ENTITY">Inspected Entity</span>
+                <button onclick="closeNodeDetails()" class="text-slate-500 hover:text-white text-xs">&times;</button>
+            </div>
+            <div class="text-xs font-bold text-white truncate" id="inspectNodeName">--</div>
+            <div class="text-[11px] text-slate-300" id="inspectNodeDetails">Degree & Energy...</div>
+            <div class="text-[10px] text-slate-400 italic max-h-24 overflow-y-auto mt-1" id="inspectChunkSnippet">Text snippet...</div>
+        </div>
+    </div>
+
+    <!-- Bottom Floating Time Scrubber & Animation Deck -->
+    <footer class="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 w-[92%] max-w-4xl bg-slate-900/95 backdrop-blur-lg px-6 py-4 rounded-2xl border border-slate-800 shadow-2xl flex flex-col gap-2.5">
+        
+        <!-- Controls row: Play, Slider, Time readout, Speed -->
+        <div class="flex items-center justify-between gap-4">
+            
+            <!-- Play/Pause & Step Buttons -->
+            <div class="flex items-center space-x-2">
+                <button id="btnPlayPause" onclick="togglePlayPause()" class="w-10 h-10 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center justify-center font-bold shadow-lg shadow-cyan-500/25 transition">
+                    <svg id="playIcon" class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    <svg id="pauseIcon" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                </button>
+
+                <button onclick="stepFrame(-1)" title="Step Back" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg border border-slate-700 transition">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"/></svg>
+                </button>
+                <button onclick="stepFrame(1)" title="Step Forward" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg border border-slate-700 transition">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>
+                </button>
+            </div>
+
+            <!-- Time Scrubber Slider -->
+            <div class="flex-1 flex flex-col gap-1">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="mono-font font-bold text-cyan-400" id="timeDisplay">t = 0.00 s</span>
+                    <span class="text-[11px] text-slate-400 font-medium" id="stepCounterDisplay">Step 0 / 50</span>
+                    <span class="mono-font text-slate-400 text-[11px]">t_max = 4.00 s</span>
+                </div>
+                <input type="range" id="timeSlider" min="0" max="49" value="0" oninput="onSliderInput(this.value)" class="w-full">
+            </div>
+
+            <!-- Animation Speed & Parameters -->
+            <div class="flex items-center space-x-2 pl-2 border-l border-slate-800">
+                <span class="text-[10px] uppercase font-bold text-slate-400" data-i18n="SPEED">Speed</span>
+                <select id="speedSelect" onchange="onSpeedChange()" class="bg-slate-950 text-xs text-slate-200 border border-slate-700 rounded-lg px-2 py-1 focus:outline-none">
+                    <option value="0.5">0.5&times;</option>
+                    <option value="1.0" selected>1.0&times;</option>
+                    <option value="2.0">2.0&times;</option>
+                    <option value="4.0">4.0&times;</option>
+                </select>
+
+                <!-- Conduction Kappa Tooltip / Input -->
+                <div class="flex items-center space-x-1 ml-2 bg-slate-950 px-2 py-1 rounded-lg border border-slate-800" title="Diffusion Coefficient Kappa">
+                    <span class="text-xs font-serif italic text-amber-400">&kappa; =</span>
+                    <input type="number" id="kappaInput" value="1.4" min="0.2" max="4.0" step="0.2" onchange="runSimulation()" class="w-12 bg-transparent text-xs text-white text-center focus:outline-none">
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Legend Ribbon -->
+        <div class="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-slate-800/60">
+            <div class="flex items-center space-x-4">
+                <span class="flex items-center space-x-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-sm shadow-rose-500"></span><span data-i18n="LEGEND_SYMPTOM">Observed Symptom (x₀=1.0)</span></span>
+                <span class="flex items-center space-x-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-sm shadow-amber-400"></span><span data-i18n="LEGEND_CAUSE">True Root Cause</span></span>
+                <span class="flex items-center space-x-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-500"></span><span data-i18n="LEGEND_WAVEFRONT">Active Wavefront</span></span>
+                <span class="flex items-center space-x-1.5"><span class="w-5 h-0.5 bg-amber-400 border border-dashed border-amber-300"></span><span data-i18n="LEGEND_BACKBONE">Golden Causal Backbone</span></span>
+            </div>
+            <div class="text-[10px] text-slate-500 italic" data-i18n="LEGEND_HINT">
+                Press Space to Play/Pause | Drag to pan, scroll to zoom
+            </div>
+        </div>
+
+    </footer>
+
+    <!-- Main Application Logic Script -->
+    <script>
+        // Global State & Localization
+        let cy = null;
+        let graphMetadata = null;
+        let currentSimulation = null;
+        let activeQueryId = "C-01";
+        let isSubgraphMode = true;
+        let currentLang = localStorage.getItem("causal_visualizer_lang") || "en";
+        let i18nBundle = {};
+        
+        let currentStepIndex = 0;
+        let isPlaying = false;
+        let animationTimer = null;
+        let playbackSpeed = 1.0;
+        let baseStepIntervalMs = 70;
+
+        // Initialize App
+        document.addEventListener("DOMContentLoaded", async () => {
+            initCytoscape();
+            await loadI18n(currentLang);
+            await loadMetadata();
+            await loadGraphAndSimulate();
+            setupKeyboardShortcuts();
+        });
+
+        async function loadI18n(lang) {
+            try {
+                const res = await fetch(`/api/i18n/${lang}`);
+                i18nBundle = await res.json();
+                applyI18nToDOM();
+            } catch (err) {
+                console.error("Failed to load i18n bundle:", err);
+            }
+        }
+
+        function applyI18nToDOM() {
+            // Apply text to all elements with data-i18n
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18nBundle[key]) {
+                    el.textContent = i18nBundle[key];
+                }
+            });
+
+            // Update language button styling
+            const btnEn = document.getElementById('btnLangEn');
+            const btnRu = document.getElementById('btnLangRu');
+            if (currentLang === 'ru') {
+                btnRu.className = "px-2.5 py-1 text-xs rounded font-bold transition bg-cyan-600 text-white shadow";
+                btnEn.className = "px-2.5 py-1 text-xs rounded font-bold transition text-slate-400 hover:text-white";
+            } else {
+                btnEn.className = "px-2.5 py-1 text-xs rounded font-bold transition bg-cyan-600 text-white shadow";
+                btnRu.className = "px-2.5 py-1 text-xs rounded font-bold transition text-slate-400 hover:text-white";
+            }
+        }
+
+        async function switchLanguage(newLang) {
+            if (newLang === currentLang && Object.keys(i18nBundle).length > 0) return;
+            currentLang = newLang;
+            localStorage.setItem("causal_visualizer_lang", currentLang);
+            await loadI18n(currentLang);
+            updateScenarioDropdown();
+            updateActiveScenarioOverview();
+            await runSimulation();
+        }
+
+        function initCytoscape() {
+            cy = cytoscape({
+                container: document.getElementById('cy'),
+                style: [
+                    // Base Node style
+                    {
+                        selector: 'node',
+                        style: {
+                            'label': 'data(label)',
+                            'color': '#94a3b8',
+                            'font-size': '11px',
+                            'font-family': 'Plus Jakarta Sans',
+                            'text-valign': 'bottom',
+                            'text-margin-y': '6px',
+                            'text-wrap': 'wrap',
+                            'text-max-width': '120px',
+                            'background-color': '#1e293b',
+                            'border-width': 1.5,
+                            'border-color': '#334155',
+                            'width': 24,
+                            'height': 24,
+                            'transition-property': 'background-color, border-color, width, height, border-width, box-shadow',
+                            'transition-duration': '0.12s'
+                        }
+                    },
+                    // Seed node (Symptom where initial energy impulse is placed)
+                    {
+                        selector: 'node[?is_seed]',
+                        style: {
+                            'border-color': '#f43f5e',
+                            'border-width': 3,
+                            'shape': 'diamond',
+                            'width': 32,
+                            'height': 32
+                        }
+                    },
+                    // Ground Truth Root Cause
+                    {
+                        selector: 'node[?is_cause]',
+                        style: {
+                            'border-color': '#f59e0b',
+                            'border-width': 3,
+                            'shape': 'hexagon',
+                            'width': 32,
+                            'height': 32
+                        }
+                    },
+                    // Directed Edge style
+                    {
+                        selector: 'edge',
+                        style: {
+                            'width': 1.5,
+                            'line-color': '#26334a',
+                            'target-arrow-color': '#26334a',
+                            'target-arrow-shape': 'triangle',
+                            'curve-style': 'bezier',
+                            'arrow-scale': 0.8,
+                            'opacity': 0.65,
+                            'transition-property': 'line-color, target-arrow-color, width, opacity',
+                            'transition-duration': '0.12s'
+                        }
+                    },
+                    // Golden causal backbone
+                    {
+                        selector: 'edge[?is_backbone]',
+                        style: {
+                            'line-color': '#f59e0b',
+                            'target-arrow-color': '#f59e0b',
+                            'width': 3.5,
+                            'opacity': 0.95,
+                            'line-style': 'solid'
+                        }
+                    },
+                    // Node Selected
+                    {
+                        selector: 'node:selected',
+                        style: {
+                            'border-color': '#38bdf8',
+                            'border-width': 4
+                        }
+                    }
+                ],
+                layout: { name: 'preset' },
+                wheelSensitivity: 0.25,
+                minZoom: 0.15,
+                maxZoom: 3.5
+            });
+
+            // Node click handler
+            cy.on('tap', 'node', function(evt){
+                const node = evt.target;
+                showNodeDetails(node.id());
+            });
+
+            // Background click
+            cy.on('tap', function(evt){
+                if (evt.target === cy) {
+                    closeNodeDetails();
+                }
+            });
+        }
+
+        async function loadMetadata() {
+            try {
+                const res = await fetch('/api/metadata');
+                graphMetadata = await res.json();
+                updateScenarioDropdown();
+
+                if (graphMetadata.queries.length > 0) {
+                    activeQueryId = graphMetadata.queries[0].sample_id;
+                    document.getElementById('querySelect').value = activeQueryId;
+                }
+            } catch (err) {
+                console.error("Failed to load metadata:", err);
+            }
+        }
+
+        function updateScenarioDropdown() {
+            if (!graphMetadata || !graphMetadata.queries) return;
+            const select = document.getElementById('querySelect');
+            const currentSelected = select.value || activeQueryId;
+            select.innerHTML = '';
+            
+            graphMetadata.queries.forEach(q => {
+                const opt = document.createElement('option');
+                opt.value = q.sample_id;
+                const titleText = (currentLang === 'ru' && q.query_ru) ? q.query_ru : q.query;
+                opt.textContent = `${q.sample_id}: ${titleText.substring(0, 52)}...`;
+                select.appendChild(opt);
+            });
+
+            if (currentSelected) {
+                select.value = currentSelected;
+            }
+        }
+
+        function updateActiveScenarioOverview() {
+            if (!graphMetadata || !graphMetadata.queries) return;
+            const sampleMeta = graphMetadata.queries.find(q => q.sample_id === activeQueryId);
+            if (sampleMeta) {
+                const catText = (currentLang === 'ru' && sampleMeta.category_ru) ? sampleMeta.category_ru : sampleMeta.category;
+                const queryText = (currentLang === 'ru' && sampleMeta.query_ru) ? sampleMeta.query_ru : sampleMeta.query;
+                const refText = (currentLang === 'ru' && sampleMeta.reference_answer_ru) ? sampleMeta.reference_answer_ru : sampleMeta.reference_answer;
+
+                document.getElementById('queryCategory').textContent = catText;
+                document.getElementById('queryIdBadge').textContent = sampleMeta.sample_id;
+                document.getElementById('queryText').textContent = queryText;
+                document.getElementById('refAnswerText').textContent = refText;
+                document.getElementById('symptomName').textContent = sampleMeta.seed_nodes.join(', ') || 'N/A';
+                document.getElementById('causeName').textContent = sampleMeta.ground_truth_causes.join(', ') || 'N/A';
+            }
+        }
+
+        async function loadGraphAndSimulate() {
+            try {
+                // 1. Fetch graph topology with localization
+                const gRes = await fetch(`/api/graph?query_id=${activeQueryId}&subgraph_only=${isSubgraphMode}&hops=2&lang=${currentLang}`);
+                const gData = await gRes.json();
+
+                cy.elements().remove();
+                cy.add(gData.nodes);
+                cy.add(gData.edges);
+
+                // Update scenario overview text
+                updateActiveScenarioOverview();
+
+                // Layout graph
+                cy.fit(undefined, 80);
+
+                // 2. Run simulation
+                await runSimulation();
+
+            } catch (err) {
+                console.error("Error loading graph:", err);
+            }
+        }
+
+        async function runSimulation() {
+            pause();
+            currentStepIndex = 0;
+            document.getElementById('timeSlider').value = 0;
+
+            const method = document.getElementById('methodSelect').value;
+            const kappa = parseFloat(document.getElementById('kappaInput').value) || 1.4;
+
+            try {
+                const res = await fetch('/api/simulate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        query_id: activeQueryId,
+                        method: method,
+                        kappa: kappa,
+                        t_max: 4.0,
+                        steps: 50,
+                        top_k: 8,
+                        lang: currentLang
+                    })
+                });
+
+                currentSimulation = await res.json();
+                document.getElementById('latencyDisplay').textContent = `${currentSimulation.latency_ms} ms`;
+                
+                if (currentSimulation.reference_answer) {
+                    document.getElementById('refAnswerText').textContent = currentSimulation.reference_answer;
+                }
+                if (currentSimulation.generated_answer) {
+                    document.getElementById('genAnswerText').textContent = currentSimulation.generated_answer;
+                }
+
+                // Highlight golden edges if returned
+                if (currentSimulation.golden_edges) {
+                    currentSimulation.golden_edges.forEach(eId => {
+                        const edgeEl = cy.getElementById(eId);
+                        if (edgeEl.length > 0) {
+                            edgeEl.data('is_backbone', true);
+                        }
+                    });
+                }
+
+                renderLeaderboard(currentSimulation.top_ranked_nodes);
+                applyStepState(0);
+
+                // Auto-start animation
+                play();
+
+            } catch (err) {
+                console.error("Simulation failed:", err);
+            }
+        }
+
+        function applyStepState(stepIdx) {
+            if (!currentSimulation || !currentSimulation.t_eval) return;
+            const numSteps = currentSimulation.steps;
+            stepIdx = Math.max(0, Math.min(numSteps - 1, stepIdx));
+            currentStepIndex = stepIdx;
+
+            const tVal = currentSimulation.t_eval[stepIdx];
+            document.getElementById('timeDisplay').textContent = `t = ${tVal.toFixed(2)} s`;
+            
+            const stepLabelTemplate = i18nBundle['STEP_LABEL'] || 'Step {step} / {total}';
+            document.getElementById('stepCounterDisplay').textContent = stepLabelTemplate
+                .replace('{step}', stepIdx + 1)
+                .replace('{total}', numSteps);
+            document.getElementById('timeSlider').value = stepIdx;
+
+            // Conservation law verification readout
+            const consVal = currentSimulation.conservation_curve[stepIdx] || 1.0;
+            document.getElementById('conservationSum').textContent = consVal.toFixed(7);
+
+            // Update node colors & sizes based on activation trajectory
+            const trajectories = currentSimulation.node_trajectories;
+            if (trajectories) {
+                cy.batch(() => {
+                    cy.nodes().forEach(node => {
+                        const name = node.id();
+                        const actArray = trajectories[name];
+                        const act = (actArray && actArray[stepIdx] !== undefined) ? actArray[stepIdx] : 0.0;
+                        
+                        const isSeed = node.data('is_seed');
+                        const isCause = node.data('is_cause');
+
+                        // Base size: 24, scales with activity
+                        const sz = Math.min(64, 24 + Math.sqrt(Math.max(0, act)) * 52);
+                        node.style('width', sz);
+                        node.style('height', sz);
+
+                        // Color mapping based on energy
+                        if (act > 0.40) {
+                            node.style('background-color', '#fef08a'); // Bright incandescent yellow
+                            node.style('border-color', '#f59e0b');
+                        } else if (act > 0.15) {
+                            node.style('background-color', '#fb923c'); // Vivid orange
+                            node.style('border-color', '#ea580c');
+                        } else if (act > 0.04) {
+                            node.style('background-color', '#38bdf8'); // Radiant cyan
+                            node.style('border-color', '#0284c7');
+                        } else if (act > 0.005) {
+                            node.style('background-color', '#1e3a8a'); // Soft blue
+                            node.style('border-color', '#2563eb');
+                        } else {
+                            node.style('background-color', '#1e293b'); // Dark idle slate
+                            node.style('border-color', isSeed ? '#f43f5e' : (isCause ? '#f59e0b' : '#334155'));
+                        }
+                    });
+
+                    // Update edge flows
+                    const edgeFlows = currentSimulation.edge_flows;
+                    if (edgeFlows) {
+                        cy.edges().forEach(edge => {
+                            const eId = edge.id();
+                            const flowArr = edgeFlows[eId];
+                            const flow = (flowArr && flowArr[stepIdx] !== undefined) ? flowArr[stepIdx] : 0.0;
+                            const isBackbone = edge.data('is_backbone');
+
+                            if (flow > 0.08) {
+                                edge.style('width', 4.5);
+                                edge.style('line-color', '#38bdf8');
+                                edge.style('target-arrow-color', '#38bdf8');
+                                edge.style('opacity', 1.0);
+                            } else if (flow > 0.015) {
+                                edge.style('width', 2.8);
+                                edge.style('line-color', '#0284c7');
+                                edge.style('target-arrow-color', '#0284c7');
+                                edge.style('opacity', 0.85);
+                            } else {
+                                if (isBackbone) {
+                                    edge.style('width', 3.0);
+                                    edge.style('line-color', '#f59e0b');
+                                    edge.style('target-arrow-color', '#f59e0b');
+                                    edge.style('opacity', 0.85);
+                                } else {
+                                    edge.style('width', 1.5);
+                                    edge.style('line-color', '#26334a');
+                                    edge.style('target-arrow-color', '#26334a');
+                                    edge.style('opacity', 0.5);
+                                }
+                            }
+                        });
+                    }
+                });
+            }
+        }
+
+        function renderLeaderboard(rankedNodes) {
+            const container = document.getElementById('rankedListContainer');
+            const noNodesMsg = i18nBundle['NO_NODES_RETRIEVED'] || 'No nodes retrieved.';
+            const causePillText = i18nBundle['CAUSE_PILL'] || 'CAUSE';
+            const seedPillText = i18nBundle['SEED_PILL'] || 'SEED';
+
+            if (!rankedNodes || rankedNodes.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-500 py-4 text-center">${noNodesMsg}</div>`;
+                return;
+            }
+
+            container.innerHTML = rankedNodes.map(node => {
+                const badgeClass = (node.badge.includes('GROUND TRUTH') || node.badge.includes('ЭТАЛОНН') || node.badge.includes('GOLDEN') || node.badge.includes('ЗОЛОТОЙ')) 
+                    ? 'badge-golden' 
+                    : ((node.badge.includes('HIGH') || node.badge.includes('ВЫСОК') || node.badge.includes('PRIMARY') || node.badge.includes('КЛЮЧЕВ') || node.badge.includes('ОСНОВН')) 
+                        ? 'badge-high' 
+                        : 'badge-context');
+                const isGtBadge = node.is_ground_truth ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-bold ml-1">${causePillText}</span>` : '';
+                const isSeedBadge = node.is_seed ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 font-bold ml-1">${seedPillText}</span>` : '';
+
+                return `
+                    <div onclick="selectNodeById('${node.node_name}')" class="p-2.5 rounded-lg bg-slate-950/70 hover:bg-slate-800/80 border border-slate-800 transition cursor-pointer flex flex-col gap-1">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-1.5 truncate">
+                                <span class="mono-font text-xs font-bold text-slate-400">#${node.rank}</span>
+                                <span class="text-xs font-semibold text-slate-100 truncate">${node.node_name}</span>
+                                ${isGtBadge}
+                                ${isSeedBadge}
+                            </div>
+                            <span class="mono-font text-xs font-bold text-cyan-400">${node.score.toFixed(3)}</span>
+                        </div>
+                        <div class="flex items-center justify-between text-[10px]">
+                            <span class="px-1.5 py-0.5 rounded font-semibold ${badgeClass}">${node.badge}</span>
+                            <span class="text-slate-500">∫ x(t) dt</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Animation Engine
+        function togglePlayPause() {
+            if (isPlaying) {
+                pause();
+            } else {
+                play();
+            }
+        }
+
+        function play() {
+            if (isPlaying) return;
+            isPlaying = true;
+            document.getElementById('playIcon').classList.add('hidden');
+            document.getElementById('pauseIcon').classList.remove('hidden');
+
+            const interval = baseStepIntervalMs / playbackSpeed;
+            animationTimer = setInterval(() => {
+                if (!currentSimulation) return;
+                let next = currentStepIndex + 1;
+                if (next >= currentSimulation.steps) {
+                    next = 0; // Loop seamlessly
+                }
+                applyStepState(next);
+            }, interval);
+        }
+
+        function pause() {
+            isPlaying = false;
+            if (animationTimer) {
+                clearInterval(animationTimer);
+                animationTimer = null;
+            }
+            document.getElementById('playIcon').classList.remove('hidden');
+            document.getElementById('pauseIcon').classList.add('hidden');
+        }
+
+        function stepFrame(dir) {
+            pause();
+            if (!currentSimulation) return;
+            let next = currentStepIndex + dir;
+            if (next < 0) next = 0;
+            if (next >= currentSimulation.steps) next = currentSimulation.steps - 1;
+            applyStepState(next);
+        }
+
+        function onSliderInput(val) {
+            pause();
+            applyStepState(parseInt(val, 10));
+        }
+
+        function onSpeedChange() {
+            playbackSpeed = parseFloat(document.getElementById('speedSelect').value) || 1.0;
+            if (isPlaying) {
+                pause();
+                play();
+            }
+        }
+
+        function onQueryChange() {
+            activeQueryId = document.getElementById('querySelect').value;
+            loadGraphAndSimulate();
+        }
+
+        function toggleSubgraphView(subgraph) {
+            isSubgraphMode = subgraph;
+            if (subgraph) {
+                document.getElementById('btnViewSubgraph').className = "px-2.5 py-1 text-xs rounded font-medium bg-cyan-600 text-white shadow";
+                document.getElementById('btnViewFull').className = "px-2.5 py-1 text-xs rounded font-medium text-slate-400 hover:text-white";
+            } else {
+                document.getElementById('btnViewSubgraph').className = "px-2.5 py-1 text-xs rounded font-medium text-slate-400 hover:text-white";
+                document.getElementById('btnViewFull').className = "px-2.5 py-1 text-xs rounded font-medium bg-cyan-600 text-white shadow";
+            }
+            loadGraphAndSimulate();
+        }
+
+        function resetGraphView() {
+            if (cy) {
+                cy.fit(undefined, 80);
+            }
+        }
+
+        function selectNodeById(nodeName) {
+            if (!cy) return;
+            const node = cy.getElementById(nodeName);
+            if (node.length > 0) {
+                cy.center(node);
+                node.select();
+                showNodeDetails(nodeName);
+            }
+        }
+
+        async function showNodeDetails(nodeName) {
+            try {
+                const res = await fetch(`/api/node/${encodeURIComponent(nodeName)}`);
+                const data = await res.json();
+
+                const inDegLabel = i18nBundle['IN_DEGREE'] || 'In-Degree';
+                const outDegLabel = i18nBundle['OUT_DEGREE'] || 'Out-Degree';
+                const causesLabel = i18nBundle['CAUSES_IN'] || 'Causes (In)';
+                const effectsLabel = i18nBundle['EFFECTS_OUT'] || 'Effects (Out)';
+                const chunkLabel = i18nBundle['CHUNK_LABEL'] || 'Chunk';
+                const noChunkMatch = i18nBundle['NO_CHUNK_MATCH'] || 'No direct text chunk match.';
+
+                const card = document.getElementById('nodeDetailCard');
+                card.classList.remove('hidden');
+                document.getElementById('inspectNodeName').textContent = data.node_name;
+                document.getElementById('inspectNodeDetails').innerHTML = `
+                    <b>${inDegLabel}:</b> ${data.in_degree} &bull; <b>${outDegLabel}:</b> ${data.out_degree} &bull;
+                    <b>${causesLabel}:</b> ${data.causes.length} &bull; <b>${effectsLabel}:</b> ${data.effects.length}
+                `;
+
+                if (data.matching_chunks && data.matching_chunks.length > 0) {
+                    document.getElementById('inspectChunkSnippet').innerHTML = `
+                        <b>${chunkLabel} #${data.matching_chunks[0].chunk_id}:</b> "${data.matching_chunks[0].snippet}"
+                    `;
+                } else {
+                    document.getElementById('inspectChunkSnippet').textContent = noChunkMatch;
+                }
+            } catch (err) {
+                console.error("Failed to load node details:", err);
+            }
+        }
+
+        function closeNodeDetails() {
+            document.getElementById('nodeDetailCard').classList.add('hidden');
+            if (cy) cy.nodes().unselect();
+        }
+
+        function setupKeyboardShortcuts() {
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    togglePlayPause();
+                } else if (e.code === 'ArrowRight') {
+                    stepFrame(1);
+                } else if (e.code === 'ArrowLeft') {
+                    stepFrame(-1);
+                }
+            });
+        }
+    </script>
+</body>
+</html>
