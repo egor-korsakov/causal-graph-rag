@@ -160,7 +160,7 @@ def plot_diffusion_dynamics(
     ax1.set_xlabel("Непрерывное время диффузии $t$" if is_ru else "Continuous Diffusion Time $t$")
     ax1.set_ylabel("Значение инварианта" if is_ru else "Invariant Value")
 
-    # Single clean centered legend - eliminates window overlap completely
+    # Centered legend placement
     ax1.legend(frameon=True, loc="center", bbox_to_anchor=(0.5, 0.52), framealpha=0.95, fontsize=9.2)
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
@@ -400,18 +400,17 @@ def plot_ragas_evaluation_radar(
     ax1.plot(angles, neural_plot, color="#9467bd", linewidth=2.2, label="Neural Graph ODE", zorder=5)
     ax1.fill(angles, neural_plot, color="#9467bd", alpha=0.20, zorder=2)
 
-    # Move words completely outside the circle via pad=24
+    # Angular category labels
     ax1.set_thetagrids(np.degrees(angles[:-1]), categories, fontsize=8.6 if is_ru else 9.0)
     ax1.tick_params(axis="x", pad=24)
 
-    # Radial grid rings (concentric circles)
+    # Concentric radial rings
     r_ticks = [20, 40, 60, 80, 100]
     ax1.set_rgrids(r_ticks)
-    ax1.set_yticklabels([])  # Hide default PolarAxes labels which render behind lines
+    ax1.set_yticklabels([])
     ax1.set_ylim(0, 108)
 
-    # Place radial numbers as explicit high-zorder pills along the vertical spoke (0 rad / North)
-    # This guarantees numbers stay strictly on top of all polygons and lines without collision or clipping
+    # Radial tick value annotations along vertical axis
     for r in r_ticks:
         ax1.text(
             0.0,

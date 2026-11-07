@@ -39,7 +39,7 @@ python run_visualizer.py
 Open `http://127.0.0.1:8000` in your browser. Features include:
 - Continuous time scrubber $t \in [0, 4.0]$ s with play/pause, step, and speed controls ($0.5\times \dots 4\times$);
 - 209-node directed causal knowledge graph with dynamic node glowing $\text{size}(x_i) = 24 + 52 \sqrt{x_i(t)}$;
-- Dynamic edge flow illumination $F(u \to v, t)$ and golden causal backbone tracking (`★ GOLDEN CAUSAL PATH`);
+- Dynamic edge flow illumination $F(u \to v, t)$ and ground truth causal trajectory tracking;
 - Dropdown selector for the 16 benchmark causal questions from *Attention Is All You Need*;
 - Real-time comparison with Louvain GraphRAG, Local GraphRAG, and Naive Cosine RAG;
 - Real-time verification of the mass conservation law $\sum_{i=1}^N x_i(t) \equiv 1.0000000 \pm 10^{-13}$.
@@ -181,8 +181,8 @@ On synthetic industrial networks ($N = 1000$ nodes, 7-step degradation cascade $
 | **Vector RAG** | **Cosine RAG (Naive)** | 0.03 ms | #112 / 1000 | 1 / 7 (14.3%) | 0.0% |
 | **Graph RAG (Local)** | **Local GraphRAG (2-hop)** | 9.25 ms | #24 / 1000 | 2 / 7 (28.6%) | 9.0% |
 | **Graph RAG (Global)** | **Louvain GraphRAG** | 96.68 ms | #22 / 1000 | 3 / 7 (42.9%) | 6.7% |
-| **Linear ODE RAG** | **Causal Graph ODE** | 15.02 ms | #12 / 1000 | 4 / 7 (57.1%) | 46.0% |
-| **Neural ODE RAG** | **Neural Graph ODE (Ours)** | 28.40 ms | **#1 / 1000 (State-of-the-Art)** | **5 / 7 (71.4%)** | **63.8%** |
+| **Linear ODE RAG** | **Linear Causal ODE** | 15.02 ms | #12 / 1000 | 4 / 7 (57.1%) | 46.0% |
+| **Neural ODE RAG** | **Neural Graph ODE** | 28.40 ms | **#1 / 1000** | **5 / 7 (71.4%)** | **63.8%** |
 
 ### Key Advantages:
 - **Directional Sensitivity:** Unlike Louvain/Leiden modularity clustering which symmetrizes graphs ($A \leftrightarrow B$), Causal ODE strictly respects causal arrow directions ($A \to B$).

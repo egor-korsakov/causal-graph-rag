@@ -519,7 +519,7 @@ async def simulate_diffusion(req: SimulationRequest):
             for r, n in enumerate(recalled[:req.top_k])
         ]
 
-    # Find golden causal backbone edges
+    # Identify ground truth causal trajectory edges
     golden_edges: List[str] = []
     if sample and sample.ground_truth_causes and seed_names:
         for c in sample.ground_truth_causes:
