@@ -40,14 +40,27 @@ from causal_rag import (
 
 
 def ensure_paper_pdf(pdf_path: Path) -> Path:
-    """Download 'Attention Is All You Need' from arXiv if not already present."""
-    if not pdf_path.exists():
-        arxiv_url = "https://arxiv.org/pdf/1706.03762.pdf"
-        print(f"[*] Downloading 'Attention Is All You Need' from {arxiv_url}...")
-        urllib.request.urlretrieve(arxiv_url, str(pdf_path))
-        print(f"    Saved: {pdf_path.resolve()} ({pdf_path.stat().st_size / 1024 / 1024:.2f} MB)")
-    else:
+    """Ensure the paper PDF is available, checking data/papers/ and downloading if missing."""
+    if pdf_path.exists():
         print(f"[*] Found local paper: {pdf_path.resolve()}")
+        return pdf_path
+
+    # Check alternate standard locations
+    alt_locations = [
+        Path("data/papers") / pdf_path.name,
+        Path("data") / pdf_path.name,
+        Path(pdf_path.name),
+    ]
+    for alt in alt_locations:
+        if alt.exists():
+            print(f"[*] Found local paper: {alt.resolve()}")
+            return alt
+
+    arxiv_url = "https://arxiv.org/pdf/1706.03762.pdf"
+    print(f"[*] Downloading 'Attention Is All You Need' from {arxiv_url}...")
+    pdf_path.parent.mkdir(parents=True, exist_ok=True)
+    urllib.request.urlretrieve(arxiv_url, str(pdf_path))
+    print(f"    Saved: {pdf_path.resolve()} ({pdf_path.stat().st_size / 1024 / 1024:.2f} MB)")
     return pdf_path
 
 
@@ -56,7 +69,7 @@ def main():
     parser.add_argument(
         "--pdf",
         type=str,
-        default="attention_is_all_you_need.pdf",
+        default="data/papers/attention_is_all_you_need.pdf",
         help="Path to the Attention Is All You Need PDF document",
     )
     parser.add_argument(

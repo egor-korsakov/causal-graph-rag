@@ -641,9 +641,9 @@ def generate_all_paper_figures(
         generated["fig3_ragas_radar_evaluation"] = generated["fig3_ragas_radar_evaluation_en"]
         generated["fig4_laplacian_spectrum"] = generated["fig4_laplacian_spectrum_en"]
 
-    # Mirror to paper/figures if it exists (so both repo root and paper/ subdirectory have identical figures)
+    # Mirror to paper/figures when generating main repo figures
     paper_fig_dir = Path("paper/figures")
-    if paper_fig_dir.is_dir() and paper_fig_dir.resolve() != out_d.resolve():
+    if out_d.resolve() == Path("figures").resolve() and paper_fig_dir.is_dir():
         paper_ru_dir = paper_fig_dir / "ru"
         paper_ru_dir.mkdir(parents=True, exist_ok=True)
         for f in out_d.glob("*.*"):
