@@ -35,7 +35,7 @@ $$
 \begin{cases} \frac{d\mathbf{x}(t)}{dt} = -\kappa \mathbf{L} \mathbf{x}(t) \\ \mathbf{x}(0) = \mathbf{x}_0 \end{cases}
 $$
 
-Here $\kappa > 0$ controls diffusion speed, and the initial impulse sums to `1.0` over seed symptom entities. Because every column sum of $L$ is zero ($\mathbf{1}^T \mathbf{L} = \mathbf{0}^T$), total activation mass is conserved identically ($\sum_i x_i(t) = 1$) across all time, while Gershgorin's disc theorem guarantees dissipative Lyapunov stability ($\operatorname{Re}(\lambda) \ge 0$). Isolated distractor nodes without a directed path into the symptom strictly remain at zero activation ($x(t) \equiv 0$).
+Here $\kappa > 0$ controls diffusion speed, and the initial impulse sums to `1.0` over seed symptom entities. Because every column sum of $L$ is zero ($\mathbf{1}^T \mathbf{L} = \mathbf{0}^T$), total activation mass is conserved identically ($\sum_i x_i(t) = 1$) across all time, while Gershgorin's disc theorem guarantees dissipative Lyapunov stability ($\mathrm{Re}(\lambda) \ge 0$). Isolated distractor nodes without a directed path into the symptom strictly remain at zero activation ($x(t) \equiv 0$).
 
 ### 1.3. Krylov Subspace Integration & Causal Energy
 
