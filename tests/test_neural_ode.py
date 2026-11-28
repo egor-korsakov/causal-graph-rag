@@ -185,6 +185,118 @@ class TestNeuralCausalODE(unittest.TestCase):
         self.assertEqual(len(energy), self.num_nodes)
         self.assertIsInstance(sol, NeuralODESolution)
 
+    def test_resolve_device(self):
+        """Verify auto/explicit device resolution helper."""
+        from causal_rag.neural_ode import resolve_device
+
+        self.assertEqual(resolve_device("cpu"), "cpu")
+        expected_auto = "cuda" if torch.cuda.is_available() else "cpu"
+        self.assertEqual(resolve_device("auto"), expected_auto)
+
+    @unittest.skipUnless(torch.cuda.is_available(), "CUDA GPU required")
+    def test_cuda_solve_and_train_step(self):
+        """Verify NeuralCausalODE forward solve and backward training step on CUDA GPU."""
+        d_model = self.node_embeddings.shape[1]
+        model = NeuralCausalODE(
+            d_model=d_model,
+            kappa=1.2,
+            alpha_source=0.4,
+            hidden_dim=16,
+            integration_method="rk4",
+            steps=10,
+            t_max=1.5,
+        )
+        sol = model.solve(
+            graph=self.graph,
+            node_embeddings=self.node_embeddings,
+            query_embedding=self.query_embedding,
+            top_seeds=2,
+            device="cuda",
+        )
+        self.assertTrue(next(model.parameters()).is_cuda)
+        self.assertEqual(sol.energy.shape, (self.num_nodes,))
+        self.assertTrue(np.all(np.isfinite(sol.energy)))
+        self.assertGreater(sol.energy.sum(), 0.0)
+
+        optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+        A_dense = nx.to_numpy_array(self.graph, nodelist=range(self.num_nodes), dtype=np.float32)
+        d_in = np.sum(A_dense, axis=0)
+        L_dense = np.diag(d_in) - A_dense
+        d_in_safe = np.where(d_in > 0, d_in, 1.0)
+        A_norm_dense = A_dense / d_in_safe[None, :]
+
+        dev = torch.device("cuda")
+        L_c_t = torch.tensor(L_dense, dtype=torch.float32, device=dev)
+        A_norm_t = torch.tensor(A_norm_dense, dtype=torch.float32, device=dev)
+        H0_t = torch.tensor(self.node_embeddings, dtype=torch.float32, device=dev)
+        q_t = torch.tensor(self.query_embedding, dtype=torch.float32, device=dev).unsqueeze(0)
+        S_q_t = torch.zeros_like(H0_t)
+        S_q_t[4] = q_t
+
+        loss = model.train_step(
+            L_c=L_c_t,
+            A_norm=A_norm_t,
+            H0=H0_t,
+            q_emb=q_t,
+            S_q=S_q_t,
+            positive_indices=[0, 1, 2, 3],
+            negative_indices=[10, 11, 12],
+            optimizer=optimizer,
+        )
+        self.assertIsInstance(loss, float)
+        self.assertTrue(np.isfinite(loss))
+        self.assertGreaterEqual(loss, 0.0)
+
+    def test_trained_model_preserves_mass_conservation_and_isolation(self):
+        """Verify learned edge-gated L_theta strictly preserves 1^T L_theta = 0^T and distractor isolation."""
+        model = NeuralCausalODE(
+            d_model=self.d_model,
+            kappa=1.0,
+            alpha_source=0.3,
+            hidden_dim=16,
+            steps=12,
+            t_max=1.5,
+        )
+        optimizer = torch.optim.Adam(model.parameters(), lr=1e-2)
+        A_dense = nx.to_numpy_array(self.graph, nodelist=range(self.num_nodes), dtype=np.float32)
+        d_in = np.sum(A_dense, axis=0)
+        L_dense = np.diag(d_in) - A_dense
+        d_in_safe = np.where(d_in > 0, d_in, 1.0)
+        A_norm_dense = A_dense / d_in_safe[None, :]
+
+        L_c_t = torch.tensor(L_dense, dtype=torch.float32)
+        A_norm_t = torch.tensor(A_norm_dense, dtype=torch.float32)
+        X_t = torch.tensor(self.node_embeddings, dtype=torch.float32)
+        s_vec = torch.zeros((self.num_nodes, 1), dtype=torch.float32)
+        s_vec[4] = 1.0
+        H0_t = s_vec * X_t
+        q_t = torch.tensor(self.query_embedding, dtype=torch.float32).unsqueeze(0)
+        S_q_t = s_vec * q_t
+
+        for _ in range(3):
+            model.train_step(
+                L_c=L_c_t,
+                A_norm=A_norm_t,
+                H0=H0_t,
+                q_emb=q_t,
+                S_q=S_q_t,
+                positive_indices=[0, 1, 2, 3, 4],
+                negative_indices=list(range(5, self.num_nodes)),
+                optimizer=optimizer,
+                node_features=X_t,
+            )
+
+        with torch.no_grad():
+            L_theta = model._build_conservative_laplacian(L_c_t, X_t, q_t)
+            col_sums = L_theta.sum(dim=0).abs().max().item()
+            self.assertLess(col_sums, 1e-5)
+
+        sol_cpu = model.solve(
+            self.graph, self.node_embeddings, self.query_embedding, seed_indices=[4], device="cpu"
+        )
+        self.assertGreater(float(sol_cpu.energy[0]), 0.0)
+        self.assertAlmostEqual(float(np.max(sol_cpu.energy[5:])), 0.0, places=6)
+
 
 if __name__ == "__main__":
     unittest.main()

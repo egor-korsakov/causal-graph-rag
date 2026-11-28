@@ -122,6 +122,7 @@ class EntityResolver:
         self,
         encoder: Optional[Callable[[List[str]], np.ndarray]] = None,
         threshold: float = 0.72,
+        device: str = "auto",
     ) -> None:
         """Initialize EntityResolver.
 
@@ -133,9 +134,12 @@ class EntityResolver:
             to lexical token-overlap similarity.
         threshold : float, default=0.72
             Cosine similarity threshold above which two entities are clustered.
+        device : str, default='auto'
+            Compute device ('auto', 'cuda', or 'cpu') for SentenceTransformer.
         """
         self.encoder = encoder
         self.threshold = threshold
+        self.device = device
         self._sentence_transformer = None
 
     def _get_encoder(self) -> Callable[[List[str]], np.ndarray]:
@@ -146,7 +150,14 @@ class EntityResolver:
             from sentence_transformers import SentenceTransformer
 
             if self._sentence_transformer is None:
-                self._sentence_transformer = SentenceTransformer("all-MiniLM-L6-v2")
+                target_dev = self.device
+                if target_dev == "auto":
+                    try:
+                        import torch
+                        target_dev = "cuda" if torch.cuda.is_available() else "cpu"
+                    except ImportError:
+                        target_dev = "cpu"
+                self._sentence_transformer = SentenceTransformer("all-MiniLM-L6-v2", device=target_dev)
             return lambda texts: self._sentence_transformer.encode(
                 texts, normalize_embeddings=True
             )

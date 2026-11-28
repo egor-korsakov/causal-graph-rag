@@ -6,6 +6,7 @@ inclusion in academic preprints and camera-ready papers (NeurIPS, ICML, ICLR, AC
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Union
@@ -20,6 +21,11 @@ def configure_publication_style():
         "font.family": "serif",
         "font.serif": ["DejaVu Serif", "Times New Roman", "Computer Modern Roman"],
         "mathtext.fontset": "cm",
+        "pdf.fonttype": 42,
+        "ps.fonttype": 42,
+        "figure.facecolor": "white",
+        "axes.facecolor": "white",
+        "savefig.facecolor": "white",
         "font.size": 11,
         "axes.titlesize": 12,
         "axes.labelsize": 11,
@@ -299,13 +305,14 @@ def plot_retrieval_benchmark_comparison(
             continue
         lat, rec = pareto[key]
         lat_plot = max(lat, 0.015)
+        adj_xy = (lat_plot * 0.72, text_xy[1]) if key == "Neural Graph ODE" else text_xy
         max_rec = max(max_rec, rec + 15.0)
-        max_lat = max(max_lat, lat_plot * 2.5)
+        max_lat = max(max_lat, lat_plot * 2.8)
         ax0.scatter(lat_plot, rec, color=col, marker=marker, s=140, label=label, edgecolors="black", linewidths=1.0, zorder=5)
         ax0.annotate(
             f"{label.split(' (')[0]}\n({rec_lbl}: {rec:.1f}%)",
             xy=(lat_plot, rec),
-            xytext=text_xy,
+            xytext=adj_xy,
             arrowprops=dict(facecolor=col, shrink=0.08, width=1.1, headwidth=5),
             fontsize=8.3,
             ha="center",
@@ -728,3 +735,184 @@ def generate_all_paper_figures(
         generated[stem] = generated[f"{stem}_{base_lang}"]
 
     return generated
+
+
+def plot_real_world_benchmarks(
+    ntsb_json_path: Union[str, Path] = "logs/ntsb_accident_benchmark.json",
+    multihop_json_path: Union[str, Path] = "logs/multihop_benchmark_results.json",
+    output_dir: Union[str, Path] = "figures",
+    filename_stem: str = "fig5_real_world_benchmarks",
+    lang: str = "en",
+) -> tuple[Path, Path]:
+    """Generate 4-panel figure from verified NTSB RCA, MuSiQue/HotpotQA, Pooled Ablation, and E2E LLM logs."""
+    configure_publication_style()
+    is_ru = lang.lower().startswith("ru")
+
+    ntsb = json.loads(Path(ntsb_json_path).read_text(encoding="utf-8"))
+    multi = json.loads(Path(multihop_json_path).read_text(encoding="utf-8"))
+
+    fig, axes = plt.subplots(2, 2, figsize=(13.8, 8.8))
+
+    # --- Panel (a): NTSB Aviation Accident RCA (2017-2020, N=300, Top-5 of 505 causes) ---
+    ax0 = axes[0, 0]
+    ntsb_keys = [
+        ("Cosine RAG", "Cosine", "#ff7f0e"),
+        ("Local GraphRAG (2-hop)", "Local 2-hop", "#1f77b4"),
+        ("Linear Causal ODE (Softmax)", "Linear ODE", "#2ca02c"),
+        ("Neural Graph ODE (Trained GPU)", "Neural ODE", "#9467bd"),
+    ]
+    x0 = np.arange(len(ntsb_keys))
+    w = 0.34
+    rec_vals = [ntsb["methods"][k]["recall_mean"] for k, _, _ in ntsb_keys]
+    hit_vals = [ntsb["methods"][k]["hit_pct"] for k, _, _ in ntsb_keys]
+    cols0 = [c for _, _, c in ntsb_keys]
+    lbls0 = [l for _, l, _ in ntsb_keys]
+
+    b1 = ax0.bar(x0 - w / 2, rec_vals, width=w, color=cols0, edgecolor="black", alpha=0.88,
+                 label="Recall@5 (%)" if not is_ru else "Полнота Recall@5 (%)")
+    b2 = ax0.bar(x0 + w / 2, hit_vals, width=w, color=cols0, edgecolor="black", alpha=0.45, hatch="//",
+                 label="Hit@5 (%)" if not is_ru else "Hit@5 (%)")
+    for bar in list(b1) + list(b2):
+        h = bar.get_height()
+        ax0.text(bar.get_x() + bar.get_width() / 2, h + 1.3, f"{h:.1f}", ha="center", va="bottom", fontsize=8.5)
+    ax0.set_xticks(x0)
+    ax0.set_xticklabels(lbls0, fontsize=9.5)
+    ax0.set_ylim(0, 92)
+    ax0.set_ylabel("Доля верных первопричин (%)" if is_ru else "Root Cause Retrieval (%)")
+    ax0.set_title(
+        "(a) Аварии NTSB 2017-2020 (N=300, Top-5 из 505 причин)"
+        if is_ru
+        else "(a) NTSB Aviation Accidents 2017-2020 (N=300, Top-5/505)",
+        fontweight="bold",
+        fontsize=10.8,
+    )
+    ax0.legend(frameon=True, loc="upper left", fontsize=8.8)
+    ax0.spines["top"].set_visible(False)
+    ax0.spines["right"].set_visible(False)
+
+    # --- Panel (b): Multi-Hop Benchmarks (MuSiQue N=240 & HotpotQA Bridge N=160) ---
+    ax1 = axes[0, 1]
+    mh_methods = [
+        ("Cosine RAG", "Cosine", "#ff7f0e", 0.0),
+        ("Local GraphRAG (2-hop)", "Local 2-hop", "#1f77b4", 0.0),
+        ("Linear Causal ODE (Softmax)", "Linear ODE", "#2ca02c", 0.0),
+        ("Neural Graph ODE (Trained GPU)", "Neural ODE", "#9467bd", 0.0),
+    ]
+    mq_full = [multi["musique_validation"]["methods"][m]["full_support_pct"] for m, _, _, _ in mh_methods]
+    hp_bridge_full = [
+        multi["hotpotqa_validation"]["categories"]["bridge"][m]["full_support_pct"] for m, _, _, _ in mh_methods
+    ]
+    mq_rec = [multi["musique_validation"]["methods"][m]["recall_mean"] for m, _, _, _ in mh_methods]
+    x1 = np.arange(len(mh_methods))
+    w3 = 0.25
+    b_r = ax1.bar(x1 - w3, mq_rec, width=w3, color=[c for _, _, c, _ in mh_methods], edgecolor="black", alpha=0.90,
+                  label="MuSiQue Recall@5" if not is_ru else "MuSiQue Recall@5")
+    b_mf = ax1.bar(x1, mq_full, width=w3, color=[c for _, _, c, _ in mh_methods], edgecolor="black", alpha=0.55, hatch="..",
+                   label="MuSiQue Full-Support@5" if not is_ru else "MuSiQue Full-Supp@5")
+    b_hb = ax1.bar(x1 + w3, hp_bridge_full, width=w3, color=[c for _, _, c, _ in mh_methods], edgecolor="black", alpha=0.35, hatch="//",
+                   label="HotpotQA Bridge Full@4" if not is_ru else "HotpotQA Bridge Full@4")
+    for bar in list(b_r) + list(b_mf) + list(b_hb):
+        h = bar.get_height()
+        ax1.text(bar.get_x() + bar.get_width() / 2, h + 1.2, f"{h:.1f}", ha="center", va="bottom", fontsize=7.6)
+    ax1.set_xticks(x1)
+    ax1.set_xticklabels([l for _, l, _, _ in mh_methods], fontsize=9.5)
+    ax1.set_ylim(0, 96)
+    ax1.set_ylabel("Метрика (%)" if is_ru else "Score (%)")
+    ax1.set_title(
+        "(b) Многошаговые цепочки: MuSiQue (N=240) и HotpotQA Bridge (N=160)"
+        if is_ru
+        else "(b) Multi-Hop Chains: MuSiQue (N=240) & HotpotQA Bridge (N=160)",
+        fontweight="bold",
+        fontsize=10.5,
+    )
+    ax1.legend(frameon=True, loc="upper left", fontsize=8.2)
+    ax1.spines["top"].set_visible(False)
+    ax1.spines["right"].set_visible(False)
+
+    # --- Panel (c): Pooled Large-Scale Ablation (N=1,892 nodes, Q=100, Top-8) ---
+    ax2 = axes[1, 0]
+    pool_m = multi["pooled_corpus_gpu_vs_cpu"]["methods"]
+    pool_specs = [
+        ("Cosine RAG", "Cosine", "#ff7f0e"),
+        ("Local GraphRAG (2-hop)", "Local", "#1f77b4"),
+        ("Linear Causal ODE (Prop)", "Lin(Prop)", "#66c2a5"),
+        ("Linear Causal ODE (Softmax)", "Lin(Soft)", "#2ca02c"),
+        ("Neural Graph ODE (Untrained GPU)", "Neu(Untr)", "#b39ddb"),
+        ("Neural Graph ODE (Trained RTX 3070)", "Neu(GPU)", "#7b1fa2"),
+    ]
+    x2 = np.arange(len(pool_specs))
+    full2 = [pool_m[k]["full_support_pct"] for k, _, _ in pool_specs]
+    mrr2 = [pool_m[k]["mrr_mean"] * 100.0 for k, _, _ in pool_specs]
+    cols2 = [c for _, _, c in pool_specs]
+    bp1 = ax2.bar(x2 - w / 2, full2, width=w, color=cols2, edgecolor="black", alpha=0.88,
+                  label="Full-Support@8 (%)" if not is_ru else "Full-Support@8 (%)")
+    bp2 = ax2.bar(x2 + w / 2, mrr2, width=w, color=cols2, edgecolor="black", alpha=0.45, hatch="//",
+                  label="MRR x 100")
+    for bar in list(bp1) + list(bp2):
+        h = bar.get_height()
+        ax2.text(bar.get_x() + bar.get_width() / 2, h + 1.2, f"{h:.0f}", ha="center", va="bottom", fontsize=8.0)
+
+    gpu_lat = pool_m["Neural Graph ODE (RTX 3070)"]["latency_ms_mean"] if "Neural Graph ODE (RTX 3070)" in pool_m else pool_m["Neural Graph ODE (Trained RTX 3070)"]["latency_ms_mean"]
+    cpu_lat = pool_m["Neural Graph ODE (CPU RK4, n=25)"]["latency_ms_mean"]
+    speedup = cpu_lat / max(gpu_lat, 1e-6)
+    ax2.text(
+        0.98, 0.94,
+        f"RTX 3070 CUDA: {gpu_lat:.0f} ms\nvs CPU RK4: {cpu_lat:.0f} ms ({speedup:.1f}x)"
+        if not is_ru
+        else f"RTX 3070 CUDA: {gpu_lat:.0f} мс\nпротив CPU RK4: {cpu_lat:.0f} мс ({speedup:.1f}x)",
+        transform=ax2.transAxes, ha="right", va="top", fontsize=8.2,
+        bbox=dict(boxstyle="round,pad=0.35", facecolor="#f5f5f5", edgecolor="#cccccc"),
+    )
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels([l for _, l, _ in pool_specs], fontsize=8.7)
+    ax2.set_ylim(0, 100)
+    ax2.set_ylabel("Процент / MRR x 100" if is_ru else "Percent / MRR x 100")
+    ax2.set_title(
+        f"(c) Объединённый граф Ablation (N={multi['pooled_corpus_gpu_vs_cpu']['nodes']}, Q={multi['pooled_corpus_gpu_vs_cpu']['questions_evaluated']})"
+        if is_ru
+        else f"(c) Pooled Graph Ablation (N={multi['pooled_corpus_gpu_vs_cpu']['nodes']}, Q={multi['pooled_corpus_gpu_vs_cpu']['questions_evaluated']})",
+        fontweight="bold",
+        fontsize=10.5,
+    )
+    ax2.legend(frameon=True, loc="upper left", fontsize=8.5)
+    ax2.spines["top"].set_visible(False)
+    ax2.spines["right"].set_visible(False)
+
+    # --- Panel (d): End-to-End LLM Answer Quality (Qwen2.5-1.5B, N=60 MuSiQue) ---
+    ax3 = axes[1, 1]
+    e2e = multi.get("e2e_llm_qa_musique", {})
+    e2e_m = e2e.get("methods", {})
+    e2e_specs = [
+        ("Cosine RAG", "Cosine", "#ff7f0e"),
+        ("Local GraphRAG (2-hop)", "Local 2-hop", "#1f77b4"),
+        ("Linear Causal ODE (Softmax)", "Linear ODE", "#2ca02c"),
+        ("Neural Graph ODE (Trained GPU)", "Neural ODE", "#9467bd"),
+    ]
+    x3 = np.arange(len(e2e_specs))
+    em_v = [e2e_m[k]["em_pct"] for k, _, _ in e2e_specs]
+    f1_v = [e2e_m[k]["f1_pct"] for k, _, _ in e2e_specs]
+    cnt_v = [e2e_m[k]["contains_pct"] for k, _, _ in e2e_specs]
+    cols3 = [c for _, _, c in e2e_specs]
+    be1 = ax3.bar(x3 - w3, em_v, width=w3, color=cols3, edgecolor="black", alpha=0.90, label="Exact Match (%)")
+    be2 = ax3.bar(x3, f1_v, width=w3, color=cols3, edgecolor="black", alpha=0.55, hatch="..", label="Token F1 (%)")
+    be3 = ax3.bar(x3 + w3, cnt_v, width=w3, color=cols3, edgecolor="black", alpha=0.35, hatch="//", label="Contains (%)")
+    for bar in list(be1) + list(be2) + list(be3):
+        h = bar.get_height()
+        ax3.text(bar.get_x() + bar.get_width() / 2, h + 0.8, f"{h:.1f}", ha="center", va="bottom", fontsize=7.8)
+    ax3.set_xticks(x3)
+    ax3.set_xticklabels([l for _, l, _ in e2e_specs], fontsize=9.5)
+    ax3.set_ylim(0, 44)
+    ax3.set_ylabel("Точность ответа LLM (%)" if is_ru else "LLM Answer Accuracy (%)")
+    ax3.set_title(
+        f"(d) Сквозной ответ LLM (Qwen2.5-1.5B, N={e2e.get('num_questions', 60)} MuSiQue)"
+        if is_ru
+        else f"(d) End-to-End LLM QA (Qwen2.5-1.5B, N={e2e.get('num_questions', 60)} MuSiQue)",
+        fontweight="bold",
+        fontsize=10.5,
+    )
+    ax3.legend(frameon=True, loc="upper left", fontsize=8.3)
+    ax3.spines["top"].set_visible(False)
+    ax3.spines["right"].set_visible(False)
+
+    plt.tight_layout()
+    return save_figure_bundle(fig, output_dir, filename_stem)

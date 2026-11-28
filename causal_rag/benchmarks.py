@@ -421,6 +421,7 @@ def evaluate_retrieval_benchmarks(
     include_neural_ode: bool = True,
     neural_steps: int = 25,
     include_local_graphrag: bool = False,
+    device: str = "auto",
 ) -> List[BenchmarkResult]:
     """Run comparative benchmark evaluating Cosine RAG, Louvain GraphRAG, Linear Causal ODE, and Neural Graph ODE.
 
@@ -588,6 +589,7 @@ def evaluate_retrieval_benchmarks(
                 steps=neural_steps,
                 neural_model=neural_model,
                 top_seeds=1,
+                device=device,
             )
             neural_latencies.append(lat)
 

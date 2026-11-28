@@ -418,6 +418,7 @@ class CausalGraphRAG:
         alpha_source: float = 0.4,
         steps: Optional[int] = None,
         integration_method: str = "rk4",
+        device: str = "auto",
     ) -> NeuralODESolution:
         """Run continuous Neural Graph ODE diffusion with GRAND++ source anchor.
 
@@ -468,6 +469,7 @@ class CausalGraphRAG:
             top_seeds=top_seeds,
             steps=steps or self.steps,
             integration_method=integration_method,
+            device=device,
         )
         return solution
 

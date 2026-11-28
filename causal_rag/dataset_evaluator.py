@@ -621,6 +621,7 @@ class DatasetEvaluator:
         logger: Optional[ContextTraceLogger] = None,
         seed: int = 42,
         llm_generator: Optional[Callable[[str, str], str]] = None,
+        device: str = "auto",
     ) -> Dict[str, Dict[str, Any]]:
         """Evaluate a single benchmark sample across all retrieval paradigms and log context traces."""
         query_emb, seed_ids = self._get_query_embedding_and_seeds(sample)
@@ -864,6 +865,7 @@ class DatasetEvaluator:
                 alpha_source=alpha_source,
                 seed_indices=seed_ids if seed_ids else None,
                 steps=self.steps,
+                device=device,
             )
             names_node = [self.node_names[i] for i in top_node]
             m_node = sample.evaluate_retrieval(names_node, top_k=top_k)
@@ -891,6 +893,7 @@ class DatasetEvaluator:
         logger: Optional[ContextTraceLogger] = None,
         seed: int = 42,
         llm_generator: Optional[Callable[[str, str], str]] = None,
+        device: str = "auto",
     ) -> DatasetEvaluationReport:
         """Run full evaluation suite over all benchmark samples, optionally recording context traces."""
         benchmark_samples = dataset or get_transformer_causal_dataset()
@@ -918,6 +921,7 @@ class DatasetEvaluator:
                 logger=logger,
                 seed=seed,
                 llm_generator=llm_generator,
+                device=device,
             )
             for m in methods:
                 if m in sample_eval:
