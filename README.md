@@ -21,7 +21,7 @@ This framework formulates retrieval as a continuous-time dynamical system driven
 
 ### 1.1. Directed Causal Graph & Adjacency
 
-Given a weighted causal graph $G = (V, E)$, matrix $A$ stores causal link strengths where entry $(i, j)$ encodes edge weight $w$ for $v_i \to v_j$:
+Given a weighted causal graph $`G = (V, E)`$, matrix $`A`$ stores causal link strengths where entry $`(i, j)`$ encodes edge weight $`w`$ for $`v_i \to v_j`$:
 
 $$
 A_{ij} = \begin{cases} w_{ij}, & \text{if } (v_i \to v_j) \in E \\ 0, & \text{otherwise} \end{cases}
@@ -35,7 +35,7 @@ $$
 \begin{cases} \frac{d\mathbf{x}(t)}{dt} = -\kappa \mathbf{L} \mathbf{x}(t) \\ \mathbf{x}(0) = \mathbf{x}_0 \end{cases}
 $$
 
-Here $\kappa > 0$ controls diffusion speed, and the initial impulse sums to `1.0` over seed symptom entities. Because every column sum of $L$ is zero ($\mathbf{1}^T \mathbf{L} = \mathbf{0}^T$), total activation mass is conserved identically ($\sum_i x_i(t) = 1$) across all time, while Gershgorin's disc theorem guarantees dissipative Lyapunov stability ($\mathrm{Re}(\lambda) \ge 0$). Isolated distractor nodes without a directed path into the symptom strictly remain at zero activation ($x(t) \equiv 0$).
+Here $`\kappa > 0`$ controls diffusion speed, and the initial impulse sums to `1.0` over seed symptom entities. Because every column sum of $`L`$ is zero ($`\mathbf{1}^T \mathbf{L} = \mathbf{0}^T`$), total activation mass is conserved identically ($`\sum_i x_i(t) = 1`$) across all time, while Gershgorin's disc theorem guarantees dissipative Lyapunov stability ($`\mathrm{Re}(\lambda) \ge 0`$). Isolated distractor nodes without a directed path into the symptom strictly remain at zero activation ($`x(t) \equiv 0`$).
 
 ### 1.3. Krylov Subspace Integration & Causal Energy
 
@@ -47,7 +47,7 @@ $$
 
 ### 1.4. Neural Graph ODE Extension
 
-For query-conditioned multi-hop routing without breaking energy conservation, [`causal_rag/neural_ode.py`](causal_rag/neural_ode.py) replaces unconstrained additive drift with a **conservative edge-gated Laplacian** $\mathbf{L}_\theta(\mathbf{X}, \mathbf{q})$ ($\mathbf{1}^T \mathbf{L}_\theta = \mathbf{0}^T$), temporal conductivity modulation $\kappa_\theta(\tau)$, and a GRAND++-inspired source anchor integrated via `torchdiffeq`:
+For query-conditioned multi-hop routing without breaking energy conservation, [`causal_rag/neural_ode.py`](causal_rag/neural_ode.py) replaces unconstrained additive drift with a **conservative edge-gated Laplacian** $`\mathbf{L}_\theta(\mathbf{X}, \mathbf{q})`$ ($`\mathbf{1}^T \mathbf{L}_\theta = \mathbf{0}^T`$), temporal conductivity modulation $`\kappa_\theta(\tau)`$, and a GRAND++-inspired source anchor integrated via `torchdiffeq`:
 
 $$
 \frac{d\mathbf{H}(\tau)}{d\tau} = -\kappa_\theta(\tau) \mathbf{L}_\theta(\mathbf{X}, \mathbf{q}) \mathbf{H}(\tau) + \alpha_{\text{source}} (\mathbf{S}_q - \mathbf{M}_{\text{seed}} \mathbf{H}(\tau))
