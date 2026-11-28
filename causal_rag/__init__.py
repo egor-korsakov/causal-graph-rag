@@ -85,14 +85,28 @@ from .evaluator import (
     compare_rag_paradigms_with_judge,
     format_evaluation_summary_table,
 )
-from .visualizer import (
-    generate_all_paper_figures,
-    plot_diffusion_dynamics,
-    plot_laplacian_spectrum,
-    plot_ragas_evaluation_radar,
-    plot_retrieval_benchmark_comparison,
-    save_figure_bundle,
+
+_VISUALIZER_EXPORTS = (
+    "generate_all_paper_figures",
+    "plot_diffusion_dynamics",
+    "plot_laplacian_spectrum",
+    "plot_ragas_evaluation_radar",
+    "plot_retrieval_benchmark_comparison",
+    "save_figure_bundle",
 )
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily expose visualization helpers so `import causal_rag` works without `[viz]`."""
+    if name in _VISUALIZER_EXPORTS:
+        from . import visualizer
+
+        return getattr(visualizer, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> List[str]:
+    return sorted(set(globals()) | set(__all__))
 
 __version__ = "0.1.0"
 __all__ = [

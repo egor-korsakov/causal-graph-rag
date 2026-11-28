@@ -83,39 +83,54 @@ Hope this helps!"""
         self.assertEqual(graph["Multi-Head Attention"]["Transformer Model"]["weight"], 0.95)
 
     def test_pdf_parser_engines(self):
-        """Verify universal PDFParser with PyMuPDF and MinerU 4.0."""
+        """Verify universal PDFParser with PyMuPDF and MinerU 4.0 inside an isolated temp dir."""
+        import tempfile
         import fitz
         from pathlib import Path
         from causal_rag.parser import PDFParser
 
-        test_pdf = Path("test_mineru_temp.pdf")
-        doc = fitz.open()
-        page = doc.new_page()
-        page.insert_text(
-            (50, 72),
-            "Self-Attention mechanism is the primary cause of speedup.\n"
-            "This leads to parallel execution across all positions.\n\n"
-            "References\n[1] Vaswani et al. 2017."
-        )
-        doc.save(str(test_pdf))
-        doc.close()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            test_pdf = tmp_path / "test_mineru_temp.pdf"
+            out_pymupdf = tmp_path / "out_pymupdf"
+            out_mineru = tmp_path / "out_mineru"
 
-        try:
+            doc = fitz.open()
+            page = doc.new_page()
+            page.insert_text(
+                (50, 72),
+                "Self-Attention mechanism is the primary cause of speedup.\n"
+                "This leads to parallel execution across all positions.\n\n"
+                "References\n[1] Vaswani et al. 2017."
+            )
+            doc.save(str(test_pdf))
+            doc.close()
+
             # 1. Test PyMuPDF engine
-            parser_pymupdf = PDFParser(engine="pymupdf", window_size=50, overlap=10)
+            parser_pymupdf = PDFParser(
+                engine="pymupdf",
+                output_dir=out_pymupdf,
+                save_artifacts=False,
+                window_size=50,
+                overlap=10,
+            )
             text_pymupdf = parser_pymupdf.extract_text(test_pdf)
             self.assertIn("Self-Attention mechanism", text_pymupdf)
             self.assertNotIn("Vaswani et al", text_pymupdf)  # References truncated
 
             # 2. Test MinerU 4.0 engine
-            parser_mineru = PDFParser(engine="mineru", tier="standard", window_size=50, overlap=10)
+            parser_mineru = PDFParser(
+                engine="mineru",
+                tier="standard",
+                output_dir=out_mineru,
+                save_artifacts=False,
+                window_size=50,
+                overlap=10,
+            )
             chunks_mineru = parser_mineru.parse(test_pdf)
             self.assertGreater(len(chunks_mineru), 0)
             self.assertIn("Self-Attention", chunks_mineru[0])
             self.assertNotIn("Vaswani", chunks_mineru[0])
-        finally:
-            if test_pdf.exists():
-                test_pdf.unlink()
 
     def test_contextual_chunking_hierarchy_and_breadcrumbs(self):
         """Verify markdown section hierarchy tracking, breadcrumbs, and atomic table preservation."""

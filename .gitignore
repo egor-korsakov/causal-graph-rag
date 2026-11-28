@@ -46,7 +46,10 @@ Thumbs.db
 
 # Large temporary archives and runtime logs
 *.zip
+*.docx
+PROJECT_DEEP_DIVE_GUIDE.md
 logs/
+.agents/
 parsed_output/
 test_mineru_temp*
 
