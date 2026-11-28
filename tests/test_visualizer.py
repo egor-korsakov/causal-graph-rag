@@ -1,4 +1,4 @@
-"""Unit tests for publication visualizer and figure generator."""
+"""Unit tests for scientific visualizer and live figure generator."""
 
 import shutil
 import tempfile
@@ -9,17 +9,10 @@ from causal_rag.visualizer import generate_all_paper_figures
 
 
 class TestVisualizer(unittest.TestCase):
-    """Test suite for publication-grade figure generation."""
+    """Test suite for bilingual figure generation."""
 
     def test_generate_all_paper_figures(self):
-        """Verify that bilingual paper figures are generated in temp_dir without mutating paper/figures."""
-        paper_dir = Path("paper/figures")
-        mtimes_before = (
-            {p.relative_to(paper_dir): p.stat().st_mtime_ns for p in paper_dir.rglob("*") if p.is_file()}
-            if paper_dir.is_dir()
-            else {}
-        )
-
+        """Verify English and Russian figures are generated cleanly in figures/ and figures/ru/."""
         temp_dir = Path(tempfile.mkdtemp())
         try:
             figures = generate_all_paper_figures(output_dir=temp_dir, lang="both")
@@ -32,7 +25,7 @@ class TestVisualizer(unittest.TestCase):
             ]
 
             for stem in expected_stems:
-                for key in (stem, f"{stem}_en", f"{stem}_ru", f"{stem}_ru_folder"):
+                for key in (stem, f"{stem}_en", f"{stem}_ru"):
                     self.assertIn(key, figures)
                     pdf_file, png_file = figures[key]
                     self.assertTrue(pdf_file.exists())
@@ -40,16 +33,13 @@ class TestVisualizer(unittest.TestCase):
                     self.assertGreater(pdf_file.stat().st_size, 1000)
                     self.assertGreater(png_file.stat().st_size, 1000)
 
+                # Confirm clean layout: EN in root, RU strictly in ru/ without *_ru duplicates
+                self.assertTrue((temp_dir / f"{stem}.pdf").exists())
+                self.assertTrue((temp_dir / f"{stem}.png").exists())
                 self.assertTrue((temp_dir / "ru" / f"{stem}.pdf").exists())
                 self.assertTrue((temp_dir / "ru" / f"{stem}.png").exists())
-
-            if paper_dir.is_dir():
-                mtimes_after = {
-                    p.relative_to(paper_dir): p.stat().st_mtime_ns
-                    for p in paper_dir.rglob("*")
-                    if p.is_file()
-                }
-                self.assertEqual(mtimes_before, mtimes_after)
+                self.assertFalse((temp_dir / f"{stem}_ru.pdf").exists())
+                self.assertFalse((temp_dir / f"{stem}_ru.png").exists())
         finally:
             shutil.rmtree(temp_dir, ignore_errors=True)
 

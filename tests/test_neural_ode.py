@@ -64,7 +64,10 @@ class TestNeuralCausalODE(unittest.TestCase):
         self.assertEqual(solution.num_nodes, self.num_nodes)
         self.assertEqual(solution.latent_dim, self.d_model)
         self.assertEqual(solution.energy.shape, (self.num_nodes,))
-        self.assertTrue(np.all(solution.energy > 0))
+        self.assertTrue(np.all(solution.energy >= 0.0))
+        # Causal ancestors 0..4 receive positive energy while disconnected nodes 5..24 stay isolated at 0
+        self.assertGreater(float(solution.energy[0]), 0.0)
+        self.assertAlmostEqual(float(np.max(solution.energy[5:])), 0.0, places=6)
 
         top = solution.top_nodes(5)
         self.assertEqual(len(top), 5)
@@ -144,7 +147,7 @@ class TestNeuralCausalODE(unittest.TestCase):
         D_in = np.diag(d_in)
         L_dense = D_in - A_dense
         d_in_safe = np.where(d_in > 0, d_in, 1.0)
-        A_norm_dense = A_dense / d_in_safe[:, None]
+        A_norm_dense = A_dense / d_in_safe[None, :]
 
         L_c_t = torch.tensor(L_dense, dtype=torch.float32)
         A_norm_t = torch.tensor(A_norm_dense, dtype=torch.float32)

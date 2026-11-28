@@ -471,7 +471,7 @@ def evaluate_retrieval_benchmarks(
         cos_latencies.append(lat)
 
     cos_recall = float(len([idx for idx in top_cos if idx in chain_set])) / len(chain_indices)
-    cos_causal_density = float(len([idx for idx in top_cos if idx == root_cause_idx])) / len(top_cos) * 100
+    cos_causal_density = float(len([idx for idx in top_cos if idx in chain_set])) / len(top_cos) * 100
 
     res_cos = BenchmarkResult(
         method_name="Cosine RAG (Naive)",
@@ -497,7 +497,7 @@ def evaluate_retrieval_benchmarks(
     grag_recall = float(len([idx for idx in top_grag if idx in chain_set])) / len(chain_indices)
     grag_root_rank = (top_grag.index(root_cause_idx) + 1) if root_cause_idx in top_grag else None
     grag_causal_density = (
-        float(len([idx for idx in top_grag if idx == root_cause_idx])) / len(top_grag) * 100
+        float(len([idx for idx in top_grag if idx in chain_set])) / len(top_grag) * 100
         if top_grag else 0.0
     )
 
@@ -526,7 +526,7 @@ def evaluate_retrieval_benchmarks(
         local_recall = float(len([idx for idx in top_local if idx in chain_set])) / len(chain_indices)
         local_root_rank = (top_local.index(root_cause_idx) + 1) if root_cause_idx in top_local else None
         local_causal_density = (
-            float(len([idx for idx in top_local if idx == root_cause_idx])) / len(top_local) * 100
+            float(len([idx for idx in top_local if idx in chain_set])) / len(top_local) * 100
             if top_local else 0.0
         )
         res_local = BenchmarkResult(
@@ -552,7 +552,7 @@ def evaluate_retrieval_benchmarks(
 
     rank_ode_root = int(np.where(np.argsort(all_energy)[::-1] == root_cause_idx)[0][0]) + 1
     ode_recall = float(len([idx for idx in top_ode if idx in chain_set])) / len(chain_indices)
-    ode_causal_density = float(len([idx for idx in top_ode if idx == root_cause_idx])) / len(top_ode) * 100
+    ode_causal_density = float(len([idx for idx in top_ode if idx in chain_set])) / len(top_ode) * 100
 
     res_ode = BenchmarkResult(
         method_name="Causal Graph ODE RAG",
@@ -593,7 +593,7 @@ def evaluate_retrieval_benchmarks(
 
         rank_neural_root = int(np.where(np.argsort(all_neural_energy)[::-1] == root_cause_idx)[0][0]) + 1
         neural_recall = float(len([idx for idx in top_neural if idx in chain_set])) / len(chain_indices)
-        neural_causal_density = float(len([idx for idx in top_neural if idx == root_cause_idx])) / len(top_neural) * 100
+        neural_causal_density = float(len([idx for idx in top_neural if idx in chain_set])) / len(top_neural) * 100
 
         res_neural = BenchmarkResult(
             method_name="Neural Graph ODE RAG",

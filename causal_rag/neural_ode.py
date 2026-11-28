@@ -117,7 +117,7 @@ class CausalODEFunction(nn.Module):
         self.register_buffer("q_emb", q_emb)  # Shape: (1, d_model)
         self.register_buffer("S_q", S_q)      # Shape: (N, d_model)
 
-        h_dim = hidden_dim or max(d_model, 64)
+        h_dim = hidden_dim or min(max(d_model, 64), 128)
         input_dim = d_model * 3 + (16 if use_time_encoding else 0)
 
         # Non-linear velocity field F_theta
@@ -130,6 +130,7 @@ class CausalODEFunction(nn.Module):
         )
         # Learnable gating multiplier for drift intensity
         self.drift_scale = nn.Parameter(torch.tensor(0.15, dtype=torch.float32))
+        self.register_buffer("seed_mask", (S_q.abs().sum(dim=-1, keepdim=True) > 0).to(S_q.dtype))
 
     def _time_embedding(self, tau: torch.Tensor, dim: int = 16) -> torch.Tensor:
         """Sinusoidal continuous time embedding."""
@@ -156,8 +157,6 @@ class CausalODEFunction(nn.Module):
         torch.Tensor
             Time derivative dH/dtau of shape (N, d_model).
         """
-        N = H.shape[0]
-
         # 1. Directed Causal Laplacian Diffusion: -kappa * L_c * H
         if self.L_c.is_sparse:
             diffusion = -self.kappa * torch.sparse.mm(self.L_c, H)
@@ -170,25 +169,41 @@ class CausalODEFunction(nn.Module):
         else:
             Z = torch.matmul(self.A_norm, H)
 
-        # 3. Query Context Broadcast: Q in R^{N x d}
-        Q = self.q_emb.expand(N, -1)
+        # 3. Activity-gated neural drift F_theta (preserves zero state on isolated distractors)
+        F_theta = torch.zeros_like(H)
+        has_nonzero_drift = (
+            self.training
+            or (
+                self.drift_scale.abs().item() > 1e-12
+                and (
+                    self.net[-2].weight.abs().max().item() > 1e-12
+                    or self.net[-2].bias.abs().max().item() > 1e-12
+                )
+            )
+        )
+        if has_nonzero_drift:
+            H_norm = H.norm(dim=-1, keepdim=True)
+            Z_norm = Z.norm(dim=-1, keepdim=True)
+            active_mask = (H_norm.squeeze(-1) > 1e-12) | (Z_norm.squeeze(-1) > 1e-12)
+            if torch.any(active_mask):
+                H_act = H[active_mask]
+                Z_act = Z[active_mask]
+                Q_act = self.q_emb.expand(H_act.shape[0], -1)
+                features = [H_act, Z_act, Q_act]
+                if self.use_time_encoding:
+                    tau_tensor = tau if isinstance(tau, torch.Tensor) else torch.tensor(tau, device=H.device)
+                    t_emb = self._time_embedding(tau_tensor, dim=16).expand(H_act.shape[0], -1)
+                    features.append(t_emb)
 
-        # 4. Construct features for F_theta
-        features = [H, Z, Q]
-        if self.use_time_encoding:
-            tau_tensor = tau if isinstance(tau, torch.Tensor) else torch.tensor(tau, device=H.device)
-            t_emb = self._time_embedding(tau_tensor, dim=16).expand(N, -1)
-            features.append(t_emb)
+                cat_feat = torch.cat(features, dim=-1)
+                gate = (H_norm[active_mask] + Z_norm[active_mask]).clamp(max=1.0)
+                drift_act = self.drift_scale * gate * self.net(cat_feat)
+                F_theta[active_mask] = drift_act
 
-        cat_feat = torch.cat(features, dim=-1)
-        F_theta = self.drift_scale * self.net(cat_feat)
+        # 4. GRAND++ Anchor Source Term: keeps seed representation anchored without unbounded growth
+        source = self.alpha_source * (self.S_q - self.seed_mask * H)
 
-        # 5. GRAND++ Anchor Source Term: S_q
-        source = self.alpha_source * self.S_q
-
-        # Complete Continuous Dynamics Equation
-        dH_dt = diffusion + F_theta + source
-        return dH_dt
+        return diffusion + F_theta + source
 
 
 class NeuralCausalODE(nn.Module):
@@ -209,15 +224,11 @@ class NeuralCausalODE(nn.Module):
         self.d_model = d_model
         self.kappa = kappa
         self.alpha_source = alpha_source
-        self.hidden_dim = hidden_dim or max(d_model, 64)
+        self.hidden_dim = hidden_dim or min(max(d_model, 64), 128)
         self.integration_method = integration_method
         self.t_max = t_max
         self.steps = steps
         self.beta_query_align = beta_query_align
-
-        # Trainable projection heads for query and node alignment
-        self.node_proj = nn.Linear(d_model, d_model)
-        self.query_proj = nn.Linear(d_model, d_model)
 
         # Template network for velocity field
         self.velocity_net = nn.Sequential(
@@ -357,30 +368,24 @@ class NeuralCausalODE(nn.Module):
                 for u, v, d in graph.edges(data=True):
                     if u in G_matched and v in G_matched:
                         G_matched.add_edge(u, v, **d)
-                A_dense = nx.to_numpy_array(G_matched, nodelist=names, weight="weight", dtype=np.float32)
+                A_sparse = nx.to_scipy_sparse_array(G_matched, nodelist=names, weight="weight", format="csr")
             else:
-                A_dense = nx.to_numpy_array(graph, nodelist=names, weight="weight", dtype=np.float32)
+                A_sparse = nx.to_scipy_sparse_array(graph, nodelist=names, weight="weight", format="csr")
         else:
             names = list(graph.nodes())
-            A_dense = nx.to_numpy_array(graph, nodelist=names, weight="weight", dtype=np.float32)
+            A_sparse = nx.to_scipy_sparse_array(graph, nodelist=names, weight="weight", format="csr")
 
-        # In-degree diagonal matrix
-        d_in = np.sum(A_dense, axis=0)
-        D_in = np.diag(d_in)
-        L_dense = D_in - A_dense
+        # In-degree diagonal matrix L_c = D_in - A (sparse CSR)
+        A_f32 = A_sparse.astype(np.float32)
+        d_in = np.asarray(A_f32.sum(axis=0)).flatten().astype(np.float32)
+        d_in_safe = np.where(d_in > 0, d_in, 1.0).astype(np.float32)
+        L_csr = (sp.diags(d_in, format="csr") - A_f32).tocsr()
+        A_norm_csr = (A_f32 @ sp.diags(1.0 / d_in_safe, format="csr")).tocsr()
 
-        # In-degree normalized adjacency for causal message propagation
-        d_in_safe = np.where(d_in > 0, d_in, 1.0)
-        A_norm_dense = A_dense / d_in_safe[:, None]
-
-        # Convert to PyTorch tensors
         dev = torch.device(device)
-        L_c_t = torch.tensor(L_dense, dtype=torch.float32, device=dev)
-        A_norm_t = torch.tensor(A_norm_dense, dtype=torch.float32, device=dev)
 
-        # 2. Setup Query and Seed Activation
-        q_norm = query_embedding / max(np.linalg.norm(query_embedding), 1e-8)
-        q_t = torch.tensor(q_norm, dtype=torch.float32, device=dev).unsqueeze(0)  # (1, d)
+        # 2. Setup Query and Seed Activation (strictly zero outside seed symptom nodes)
+        q_norm = (query_embedding / max(np.linalg.norm(query_embedding), 1e-8)).astype(np.float32)
 
         if seed_indices is None:
             sims = np.dot(node_embeddings, q_norm)
@@ -393,34 +398,62 @@ class NeuralCausalODE(nn.Module):
         for s_idx in seeds:
             s_vector[s_idx] = 1.0 / len(seeds)
 
-        # Initial state H0: node embeddings modulated with seed activation
-        H0_np = (0.05 * node_embeddings + 0.95 * s_vector * node_embeddings).astype(np.float32)
-        # Source term S_q continuously injects seed query energy
-        S_q_np = s_vector * q_norm[None, :]
-
-        H0_t = torch.tensor(H0_np, dtype=torch.float32, device=dev)
-        S_q_t = torch.tensor(S_q_np, dtype=torch.float32, device=dev)
+        # Strict causal initialization: non-zero ONLY at seed nodes (isolates distractors)
+        H0_np = (s_vector * node_embeddings).astype(np.float32)
+        # Source term S_q continuously anchors seed query energy
+        S_q_np = (s_vector * q_norm[None, :]).astype(np.float32)
 
         # 3. Integrate Continuous Trajectory
         t_eval_np = np.linspace(0.0, self.t_max, self.steps)
-        t_eval_t = torch.tensor(t_eval_np, dtype=torch.float32, device=dev)
 
-        with torch.no_grad():
-            trajectory_t = self.forward_trajectory(
-                L_c=L_c_t,
-                A_norm=A_norm_t,
-                H0=H0_t,
-                q_emb=q_t,
-                S_q=S_q_t,
-                t_eval=t_eval_t,
+        if dev.type == "cpu" and self.integration_method == "rk4":
+            trajectory_np = self._solve_rk4_cpu(
+                L_csr=L_csr,
+                A_norm_csr=A_norm_csr,
+                H0_np=H0_np,
+                q_norm=q_norm,
+                S_q_np=S_q_np,
+                seed_mask_np=(s_vector > 0).astype(np.float32),
+                t_eval_np=t_eval_np,
             )
+        else:
+            if N <= 256:
+                L_c_t = torch.tensor(L_csr.toarray(), dtype=torch.float32, device=dev)
+                A_norm_t = torch.tensor(A_norm_csr.toarray(), dtype=torch.float32, device=dev)
+            else:
+                L_coo = L_csr.tocoo()
+                A_coo = A_norm_csr.tocoo()
+                L_c_t = torch.sparse_coo_tensor(
+                    torch.tensor(np.vstack([L_coo.row, L_coo.col]), dtype=torch.long, device=dev),
+                    torch.tensor(L_coo.data, dtype=torch.float32, device=dev),
+                    size=(N, N),
+                    device=dev,
+                ).coalesce()
+                A_norm_t = torch.sparse_coo_tensor(
+                    torch.tensor(np.vstack([A_coo.row, A_coo.col]), dtype=torch.long, device=dev),
+                    torch.tensor(A_coo.data, dtype=torch.float32, device=dev),
+                    size=(N, N),
+                    device=dev,
+                ).coalesce()
 
-        trajectory_np = trajectory_t.cpu().numpy()  # (steps, N, d)
+            q_t = torch.tensor(q_norm, dtype=torch.float32, device=dev).unsqueeze(0)
+            H0_t = torch.tensor(H0_np, dtype=torch.float32, device=dev)
+            S_q_t = torch.tensor(S_q_np, dtype=torch.float32, device=dev)
+            t_eval_t = torch.tensor(t_eval_np, dtype=torch.float32, device=dev)
+
+            with torch.no_grad():
+                trajectory_t = self.forward_trajectory(
+                    L_c=L_c_t,
+                    A_norm=A_norm_t,
+                    H0=H0_t,
+                    q_emb=q_t,
+                    S_q=S_q_t,
+                    t_eval=t_eval_t,
+                )
+            trajectory_np = trajectory_t.cpu().numpy()  # (steps, N, d)
 
         # 4. Compute Causal Energy Quadrature E_i = int_0^T [ ||h_i(t)|| + beta * <h_i(t), q> ] dt
-        # Norm term: (steps, N)
         latent_norms = np.linalg.norm(trajectory_np, axis=-1)
-        # Query alignment term: (steps, N)
         q_align = np.einsum("tnd,d->tn", trajectory_np, q_norm)
         q_align_positive = np.maximum(0.0, q_align)
 
@@ -438,6 +471,65 @@ class NeuralCausalODE(nn.Module):
             integration_method=self.integration_method,
             seed_indices=seeds,
         )
+
+    def _solve_rk4_cpu(
+        self,
+        L_csr: sp.csr_matrix,
+        A_norm_csr: sp.csr_matrix,
+        H0_np: np.ndarray,
+        q_norm: np.ndarray,
+        S_q_np: np.ndarray,
+        seed_mask_np: np.ndarray,
+        t_eval_np: np.ndarray,
+    ) -> np.ndarray:
+        """Fast SciPy-CSR + active-node PyTorch RK4 integrator for CPU inference."""
+        has_nonzero_drift = (
+            abs(float(self.drift_scale.item())) > 1e-12
+            and (
+                float(self.velocity_net[-2].weight.abs().max().item()) > 1e-12
+                or float(self.velocity_net[-2].bias.abs().max().item()) > 1e-12
+            )
+        )
+        q_t = torch.from_numpy(q_norm).unsqueeze(0) if has_nonzero_drift else None
+
+        def _time_emb(tau_val: float, dim: int = 16) -> torch.Tensor:
+            half_dim = dim // 2
+            freqs = np.exp(np.arange(half_dim, dtype=np.float32) * -(math.log(10000.0) / (half_dim - 1)))
+            args = tau_val * freqs
+            return torch.from_numpy(np.concatenate([np.sin(args), np.cos(args)]).astype(np.float32)).unsqueeze(0)
+
+        def rhs(tau_val: float, H: np.ndarray) -> np.ndarray:
+            dH = -self.kappa * (L_csr @ H) + self.alpha_source * (S_q_np - seed_mask_np * H)
+            if has_nonzero_drift and q_t is not None:
+                Z = A_norm_csr @ H
+                h_norms = np.linalg.norm(H, axis=-1, keepdims=True)
+                z_norms = np.linalg.norm(Z, axis=-1, keepdims=True)
+                active_mask = (h_norms[:, 0] > 1e-12) | (z_norms[:, 0] > 1e-12)
+                if np.any(active_mask):
+                    H_act = torch.from_numpy(H[active_mask])
+                    Z_act = torch.from_numpy(Z[active_mask])
+                    Q_act = q_t.expand(H_act.shape[0], -1)
+                    t_emb = _time_emb(tau_val).expand(H_act.shape[0], -1)
+                    cat_feat = torch.cat([H_act, Z_act, Q_act, t_emb], dim=-1)
+                    gate = np.minimum(1.0, h_norms[active_mask] + z_norms[active_mask]).astype(np.float32)
+                    with torch.no_grad():
+                        drift_act = (self.drift_scale * self.velocity_net(cat_feat)).numpy()
+                    dH[active_mask] += gate * drift_act
+            return dH
+
+        H = H0_np.copy()
+        trajectory = [H.copy()]
+        for i in range(len(t_eval_np) - 1):
+            t = float(t_eval_np[i])
+            dt = float(t_eval_np[i + 1] - t_eval_np[i])
+            k1 = rhs(t, H)
+            k2 = rhs(t + 0.5 * dt, H + 0.5 * dt * k1)
+            k3 = rhs(t + 0.5 * dt, H + 0.5 * dt * k2)
+            k4 = rhs(t + dt, H + dt * k3)
+            H = H + (dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+            trajectory.append(H.copy())
+
+        return np.stack(trajectory, axis=0)
 
     def train_step(
         self,

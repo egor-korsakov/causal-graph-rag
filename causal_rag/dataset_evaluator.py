@@ -785,7 +785,12 @@ class DatasetEvaluator:
 
         # 2. Louvain GraphRAG (Global Search)
         top_louv, lat_louv, meta_louv = run_louvain_graphrag(
-            self.graph, self.node_embeddings, query_emb, top_k=top_k, seed=seed
+            self.graph,
+            self.node_embeddings,
+            query_emb,
+            top_k=top_k,
+            seed=seed,
+            node_to_id=self.node_to_id,
         )
         names_louv = [self.node_names[i] for i in top_louv]
         m_louv = sample.evaluate_retrieval(names_louv, top_k=top_k)

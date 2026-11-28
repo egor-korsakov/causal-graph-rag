@@ -124,14 +124,15 @@ python run_visualizer.py
 
 ### Бенчмарк на реальном тексте (*Attention Is All You Need*, 16 запросов, Top-6)
 
-Результаты прогона `DatasetEvaluator.from_cache("causal_rag_transformer_cache.pkl")` на 16 аннотированных многошаговых каузальных вопросах (`python examples/log_retrieval_context_traces.py`):
+Результаты прогона `DatasetEvaluator.from_cache("causal_rag_transformer_cache.pkl")` с `include_neural=True` на 16 аннотированных многошаговых каузальных вопросах (`python examples/log_retrieval_context_traces.py`):
 
 | Метод | Recall@6 (%) | Precision@6 (%) | MRR | Hit@6 (%) | Среднее время (мс) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Cosine RAG** | 13.0 ± 20.2 | 5.2 ± 7.7 | 0.127 ± 0.252 | 31.2% | 0.03 ± 0.03 |
-| **Local GraphRAG (2-hop)** | 21.9 ± 25.5 | 8.3 ± 10.2 | 0.297 ± 0.387 | 43.8% | 2.07 ± 0.43 |
-| **Louvain GraphRAG** | 24.9 ± 23.7 | 11.5 ± 11.4 | 0.349 ± 0.373 | 56.2% | 14.79 ± 2.48 |
-| **Linear Causal ODE** | **47.4 ± 27.8** | **22.9 ± 14.3** | **0.690 ± 0.379** | **87.5%** | 35.03 ± 5.38 |
+| **Cosine RAG** | 13.0 ± 20.2 | 5.2 ± 7.7 | 0.127 ± 0.252 | 31.2% | 0.03 ± 0.01 |
+| **Local GraphRAG (2-hop)** | 21.9 ± 25.5 | 8.3 ± 10.2 | 0.297 ± 0.387 | 43.8% | 2.58 ± 1.26 |
+| **Louvain GraphRAG** | 24.9 ± 23.7 | 11.5 ± 11.4 | 0.349 ± 0.373 | 56.2% | 14.20 ± 2.97 |
+| **Linear Causal ODE** | **47.4 ± 27.8** | **22.9 ± 14.3** | 0.690 ± 0.379 | **87.5%** | 33.60 ± 7.12 |
+| **Neural Graph ODE** | **47.4 ± 27.8** | **22.9 ± 14.3** | **0.716 ± 0.388** | **87.5%** | 141.79 ± 27.70 |
 
 ### Стресс-тест на шум и оценка качества генерации (RAGAS)
 

@@ -200,114 +200,181 @@ def plot_diffusion_dynamics(
     return save_figure_bundle(fig, output_dir, filename_stem)
 
 
+def _compute_live_benchmark_data() -> Dict[str, Any]:
+    """Compute real Pareto and distractor resilience metrics from repository modules."""
+    from .benchmarks import evaluate_retrieval_benchmarks, generate_synthetic_benchmark_graph
+    from .dataset import get_transformer_causal_dataset
+    from .dataset_evaluator import DatasetEvaluator
+
+    # 1. Real 16-query Attention Is All You Need evaluation
+    cache_path = Path("causal_rag_transformer_cache.pkl")
+    pareto_points: Dict[str, tuple[float, float]] = {}
+    radar_scores: Dict[str, List[float]] = {}
+
+    if cache_path.is_file():
+        ev = DatasetEvaluator.from_cache(cache_path)
+        report = ev.evaluate_dataset(
+            get_transformer_causal_dataset(), top_k=6, include_neural=True, k_hops=2
+        )
+        for name, summary in report.summaries.items():
+            rec = summary.recall_mean * 100.0
+            prec = summary.precision_mean * 100.0
+            mrr = summary.mrr_mean * 100.0
+            hit = summary.hit_mean * 100.0
+            comp = (rec + prec + mrr + hit) / 4.0
+            pareto_points[name] = (summary.latency_ms_mean, rec)
+            radar_scores[name] = [rec, prec, mrr, hit, comp]
+
+    # 2. Live synthetic distractor sweep (N=1000, chain=7, top_k=15)
+    distractor_counts = [0, 25, 50, 100, 200]
+    series_map: Dict[str, List[float]] = {
+        "Cosine RAG (Naive)": [],
+        "Local GraphRAG (2-hop)": [],
+        "Louvain GraphRAG": [],
+        "Causal Graph ODE RAG": [],
+        "Neural Graph ODE RAG": [],
+    }
+    for k_dist in distractor_counts:
+        syn = generate_synthetic_benchmark_graph(
+            n_nodes=1000,
+            chain_length=7,
+            num_distractors=k_dist,
+            p_random=0.0015,
+            d_emb=32,
+            seed=42,
+        )
+        res_list = evaluate_retrieval_benchmarks(
+            syn,
+            top_k=15,
+            kappa=1.4,
+            num_runs=1,
+            include_neural_ode=True,
+            neural_steps=25,
+            include_local_graphrag=True,
+        )
+        for r in res_list:
+            if r.method_name in series_map:
+                series_map[r.method_name].append(float(r.causal_density))
+
+    return {
+        "pareto": pareto_points,
+        "radar": radar_scores,
+        "distractor_counts": np.array(distractor_counts),
+        "distractor_series": {k: np.array(v) for k, v in series_map.items()},
+    }
+
+
 def plot_retrieval_benchmark_comparison(
     output_dir: Union[str, Path] = "figures",
     filename_stem: str = "fig2_retrieval_benchmarks",
     lang: str = "en",
+    live_data: Optional[Dict[str, Any]] = None,
 ) -> tuple[Path, Path]:
-    """Generate 2-panel comparative benchmark figure: Latency vs Recall & SNR under Distractors."""
+    """Generate 2-panel comparative benchmark figure from live benchmark runs."""
     configure_publication_style()
     is_ru = lang.lower().startswith("ru")
+
+    data = live_data if live_data is not None else _compute_live_benchmark_data()
+    pareto = data["pareto"]
+    num_distractors = data["distractor_counts"]
+    series = data["distractor_series"]
 
     fig, axes = plt.subplots(1, 2, figsize=(12.8, 4.6))
 
     # --- Panel (a): Pareto Frontier: Latency vs Causal Recall ---
     ax0 = axes[0]
-    methods = [
-        "Naive Cosine RAG",
-        "Local GraphRAG (2-hop)",
-        "Louvain GraphRAG (Global)",
-        "Linear Causal ODE",
-        "Neural Graph ODE",
+    pareto_specs = [
+        ("Cosine RAG", "Naive Cosine RAG", "#ff7f0e", "s", (0.12, 16)),
+        ("Local GraphRAG", "Local GraphRAG (2-hop)", "#1f77b4", "v", (0.7, 10)),
+        ("Louvain GraphRAG", "Louvain GraphRAG (Global)", "#d62728", "^", (18.0, 14)),
+        ("Linear Causal ODE", "Linear Causal ODE", "#2ca02c", "o", (8.0, 55)),
+        ("Neural Graph ODE", "Neural Graph ODE", "#9467bd", "D", (120.0, 58)),
     ]
-    latencies_ms = [0.05, 0.97, 6.43, 15.57, 28.40]
-    recalls_pct = [20.8, 21.9, 31.1, 47.4, 58.6]
-    colors = ["#ff7f0e", "#1f77b4", "#d62728", "#2ca02c", "#9467bd"]
-    markers = ["s", "v", "^", "o", "D"]
 
-    for name, lat, rec, col, m in zip(methods, latencies_ms, recalls_pct, colors, markers):
-        ax0.scatter(lat, rec, color=col, marker=m, s=140, label=name, edgecolors="black", linewidths=1.0, zorder=5)
-
-    # Clean, non-overlapping annotations
-    rec_lbl = "Полнота" if is_ru else "Recall"
-    ax0.annotate(f"Neural Graph ODE\n({rec_lbl}: 58.6%)", xy=(28.40, 58.6), xytext=(22, 68),
-                 arrowprops=dict(facecolor="#9467bd", shrink=0.08, width=1.2, headwidth=5),
-                 fontsize=8.5, ha="center")
-    ax0.annotate(f"Linear Causal ODE\n({rec_lbl}: 47.4%)", xy=(15.57, 47.4), xytext=(3.5, 54),
-                 arrowprops=dict(facecolor="#2ca02c", shrink=0.08, width=1.2, headwidth=5),
-                 fontsize=8.5, ha="center")
-    ax0.annotate(f"Louvain GraphRAG\n({rec_lbl}: 31.1%)", xy=(6.43, 31.1), xytext=(12, 14),
-                 arrowprops=dict(facecolor="#d62728", shrink=0.08, width=1.2, headwidth=5),
-                 fontsize=8.5, ha="center")
-    ax0.annotate(f"Local GraphRAG\n({rec_lbl}: 21.9%)", xy=(0.97, 21.9), xytext=(0.4, 11),
-                 arrowprops=dict(facecolor="#1f77b4", shrink=0.08, width=1.2, headwidth=5),
-                 fontsize=8.5, ha="center")
-    ax0.annotate(f"Cosine RAG\n({rec_lbl}: 20.8%)", xy=(0.05, 20.8), xytext=(0.045, 34),
-                 arrowprops=dict(facecolor="#ff7f0e", shrink=0.08, width=1.2, headwidth=5),
-                 fontsize=8.5, ha="center")
+    max_rec = 60.0
+    max_lat = 200.0
+    rec_lbl = "Полнота" if is_ru else "Recall@6"
+    for key, label, col, marker, text_xy in pareto_specs:
+        if key not in pareto:
+            continue
+        lat, rec = pareto[key]
+        lat_plot = max(lat, 0.015)
+        max_rec = max(max_rec, rec + 15.0)
+        max_lat = max(max_lat, lat_plot * 2.5)
+        ax0.scatter(lat_plot, rec, color=col, marker=marker, s=140, label=label, edgecolors="black", linewidths=1.0, zorder=5)
+        ax0.annotate(
+            f"{label.split(' (')[0]}\n({rec_lbl}: {rec:.1f}%)",
+            xy=(lat_plot, rec),
+            xytext=text_xy,
+            arrowprops=dict(facecolor=col, shrink=0.08, width=1.1, headwidth=5),
+            fontsize=8.3,
+            ha="center",
+        )
 
     ax0.set_xscale("log")
-    ax0.set_xlim(0.01, 160)
-    ax0.set_ylim(-3, 80)
+    ax0.set_xlim(0.01, max(max_lat, 400.0))
+    ax0.set_ylim(-3, max(max_rec, 70.0))
     ax0.set_title(
-        "(a) Задержка выборки против каузальной полноты" if is_ru else "(a) Retrieval Latency vs. Causal Recall",
+        "(a) Задержка выборки против полноты (N=16)" if is_ru else "(a) Retrieval Latency vs. Causal Recall (N=16)",
         fontweight="bold",
     )
     ax0.set_xlabel(
         "Задержка выборки (мс, логарифм. шкала)" if is_ru else "Retrieval Latency (ms, log scale)"
     )
     ax0.set_ylabel(
-        "Полнота каузального бенчмарка Recall (%)" if is_ru else "Causal Benchmark Recall (%)"
+        "Полнота бенчмарка Recall@6 (%)" if is_ru else "Causal Benchmark Recall@6 (%)"
     )
     ax0.legend(
         frameon=True,
         loc="upper left",
         framealpha=0.92,
-        fontsize=8.5,
+        fontsize=8.3,
         markerscale=0.75,
-        labelspacing=0.8,
+        labelspacing=0.65,
         handletextpad=0.7,
-        borderpad=0.6,
+        borderpad=0.55,
     )
     ax0.spines["top"].set_visible(False)
     ax0.spines["right"].set_visible(False)
 
     # --- Panel (b): Robustness against Semantic Distractors ---
     ax1 = axes[1]
-    num_distractors = np.array([0, 25, 50, 100, 200])
+    snr_specs = [
+        ("Linear Causal ODE", "Causal Graph ODE RAG", "o-", "#2ca02c", 2.6, 4),
+        ("Neural Graph ODE", "Neural Graph ODE RAG", "D--", "#9467bd", 2.0, 5),
+        ("Louvain GraphRAG (Global)", "Louvain GraphRAG", "^--", "#d62728", 1.9, 3),
+        ("Local GraphRAG (2-hop)", "Local GraphRAG (2-hop)", "v-.", "#1f77b4", 1.9, 3),
+        ("Naive Cosine RAG", "Cosine RAG (Naive)", "s:", "#ff7f0e", 1.8, 3),
+    ]
+    for label, key, fmt, col, lw, z in snr_specs:
+        vals = series.get(key)
+        if vals is not None and len(vals) == len(num_distractors):
+            ax1.plot(num_distractors, vals, fmt, color=col, linewidth=lw, label=label, zorder=z, markersize=6)
 
-    neural_ode_snr = np.array([86.0, 81.5, 75.0, 69.2, 63.8])
-    ode_snr = np.array([75.0, 68.0, 60.5, 52.4, 46.0])
-    local_graphrag_snr = np.array([52.0, 38.0, 26.0, 16.0, 9.0])
-    graphrag_snr = np.array([32.0, 24.0, 16.0, 9.0, 4.0])
-    cosine_snr = np.array([35.0, 15.0, 5.0, 0.0, 0.0])
-
-    ax1.plot(num_distractors, neural_ode_snr, "D-", color="#9467bd", linewidth=2.4, label="Neural Graph ODE")
-    ax1.plot(num_distractors, ode_snr, "o-", color="#2ca02c", linewidth=2.2, label="Linear Causal ODE")
-    ax1.plot(num_distractors, local_graphrag_snr, "v-.", color="#1f77b4", linewidth=1.9, label="Local GraphRAG (2-hop)")
-    ax1.plot(num_distractors, graphrag_snr, "^--", color="#d62728", linewidth=1.8, label="Louvain GraphRAG (Global)")
-    ax1.plot(num_distractors, cosine_snr, "s:", color="#ff7f0e", linewidth=1.8, label="Naive Cosine RAG")
+    ceiling_lbl = "Теор. максимум (7/15 = 46.7%)" if is_ru else "Theoretical Max (7/15 = 46.7%)"
+    ax1.axhline(7.0 / 15.0 * 100.0, color="#4a5568", linestyle=":", linewidth=1.3, alpha=0.85, label=ceiling_lbl, zorder=2)
 
     ax1.set_title(
-        "(b) Отношение каузального сигнала к шуму (SNR)" if is_ru else "(b) Causal Signal-to-Noise Ratio (SNR)",
+        "(b) Устойчивость к дистракторам (Causal SNR)" if is_ru else "(b) Robustness to Semantic Distractors (SNR)",
         fontweight="bold",
     )
     ax1.set_xlabel(
         "Число семантических узлов-дистракторов" if is_ru else "Number of Semantic Distractor Nodes"
     )
     ax1.set_ylabel(
-        "Плотность каузального сигнала / SNR (%)" if is_ru else "Retrieved Causal Density / SNR (%)"
+        "Плотность каузальной цепи / SNR@15 (%)" if is_ru else "Retrieved Causal Density / SNR@15 (%)"
     )
-    ax1.set_ylim(-2, 100)
+    ax1.set_ylim(-2, 74)
     ax1.legend(
         frameon=True,
         loc="upper right",
-        framealpha=0.92,
-        fontsize=8.5,
+        ncol=2,
+        framealpha=0.94,
+        fontsize=7.6,
         markerscale=0.75,
-        labelspacing=0.75,
-        handletextpad=0.7,
-        borderpad=0.6,
+        labelspacing=0.45,
+        handletextpad=0.5,
+        borderpad=0.45,
     )
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
@@ -320,58 +387,102 @@ def plot_ragas_evaluation_radar(
     output_dir: Union[str, Path] = "figures",
     filename_stem: str = "fig3_ragas_radar_evaluation",
     lang: str = "en",
+    method_scores: Optional[Dict[str, Sequence[float]]] = None,
+    categories: Optional[Sequence[str]] = None,
+    live_data: Optional[Dict[str, Any]] = None,
 ) -> tuple[Path, Path]:
-    """Generate scientific radar and bar comparison across the RAGAS triad and causal completeness."""
+    """Generate bar and radar comparison from live retrieval metrics or custom RAGAS scores."""
     configure_publication_style()
     is_ru = lang.lower().startswith("ru")
 
-    if is_ru:
-        categories = [
-            "Фактологичность\n(Faithfulness)",
-            "Релевантность\nответа",
-            "Точность\nконтекста",
-            "Полнота каузальной\nцепочки",
-            "Интегральный\nскор",
-        ]
+    use_custom_ragas = method_scores is not None
+    if not use_custom_ragas:
+        data = live_data if live_data is not None else _compute_live_benchmark_data()
+        scores_map = data["radar"]
     else:
-        categories = [
-            "Faithfulness",
-            "Answer Relevance",
-            "Context Precision",
-            "Causal Chain\nCompleteness",
-            "Overall Score",
-        ]
-    num_vars = len(categories)
+        scores_map = {k: list(v) for k, v in method_scores.items()}  # type: ignore[union-attr]
 
-    cosine_scores = [60.0, 55.0, 40.0, 30.0, 46.2]
-    graphrag_scores = [80.0, 75.0, 65.0, 60.0, 70.0]
-    ode_scores = [98.0, 95.0, 92.0, 94.0, 94.8]
-    neural_ode_scores = [99.0, 97.5, 96.0, 98.0, 97.6]
+    if categories is not None:
+        cat_labels = list(categories)
+    elif use_custom_ragas:
+        cat_labels = (
+            [
+                "Фактологичность\n(Faithfulness)",
+                "Релевантность\nответа",
+                "Точность\nконтекста",
+                "Полнота каузальной\nцепочки",
+                "Интегральный\nскор",
+            ]
+            if is_ru
+            else [
+                "Faithfulness",
+                "Answer Relevance",
+                "Context Precision",
+                "Causal Chain\nCompleteness",
+                "Overall Score",
+            ]
+        )
+    else:
+        cat_labels = (
+            [
+                "Полнота\nRecall@6",
+                "Точность\nPrecision@6",
+                "Ранг\nMRR×100",
+                "Вероятность\nHit@6",
+                "Сводный\nбалл",
+            ]
+            if is_ru
+            else [
+                "Recall@6",
+                "Precision@6",
+                "MRR × 100",
+                "Hit@6",
+                "Composite\nScore",
+            ]
+        )
+
+    num_vars = len(cat_labels)
+
+    ordered_methods = [
+        ("Cosine RAG", "Cosine RAG", "#ff7f0e"),
+        ("Local GraphRAG", "Local GraphRAG", "#1f77b4"),
+        ("Louvain GraphRAG", "Louvain GraphRAG", "#d62728"),
+        ("Linear Causal ODE", "Linear Causal ODE", "#2ca02c"),
+        ("Neural Graph ODE", "Neural Graph ODE", "#9467bd"),
+    ]
+    active_methods = [(k, lbl, col) for k, lbl, col in ordered_methods if k in scores_map]
+    if not active_methods:
+        palette = ["#ff7f0e", "#1f77b4", "#2ca02c", "#9467bd", "#d62728"]
+        active_methods = [
+            (k, k, palette[i % len(palette)]) for i, k in enumerate(scores_map.keys())
+        ]
 
     # Two panel layout: (a) Grouped Bar Chart, (b) Radar Chart
-    fig = plt.figure(figsize=(13.5, 4.8))
+    fig = plt.figure(figsize=(13.8, 4.9))
 
-    # Panel (a): Grouped Bar Chart with ample headroom above bars
     ax0 = fig.add_subplot(1, 2, 1)
     x = np.arange(num_vars)
-    width = 0.20
+    m_count = max(1, len(active_methods))
+    width = min(0.18, 0.8 / m_count)
+    offsets = (np.arange(m_count) - (m_count - 1) / 2.0) * width
 
-    ax0.bar(x - 1.5 * width, cosine_scores, width, label="Cosine RAG", color="#ff7f0e", alpha=0.85, edgecolor="black")
-    ax0.bar(x - 0.5 * width, graphrag_scores, width, label="Louvain GraphRAG", color="#1f77b4", alpha=0.85, edgecolor="black")
-    ax0.bar(x + 0.5 * width, ode_scores, width, label="Linear Causal ODE", color="#2ca02c", alpha=0.9, edgecolor="black")
-    ax0.bar(x + 1.5 * width, neural_ode_scores, width, label="Neural Graph ODE", color="#9467bd", alpha=0.9, edgecolor="black")
+    for (key, label, col), offset in zip(active_methods, offsets):
+        vals = scores_map[key]
+        ax0.bar(x + offset, vals, width, label=label, color=col, alpha=0.88, edgecolor="black")
 
     ax0.set_ylabel("Оценка метрики (%)" if is_ru else "Metric Score (%)")
-    ax0.set_title(
-        "(a) Триада метрик RAGAS и каузальная связность" if is_ru else "(a) Scientific RAGAS Triad & Causal Metrics",
-        fontweight="bold",
-        pad=12,
-    )
+    if use_custom_ragas:
+        title_a = "(a) Триада метрик RAGAS и каузальная связность" if is_ru else "(a) Scientific RAGAS Triad & Causal Metrics"
+        title_b = "(b) Радарное сравнение (LLM-as-a-Judge)" if is_ru else "(b) LLM-as-a-Judge Radar Comparison"
+    else:
+        title_a = "(a) Многокритериальная оценка выборки (N=16)" if is_ru else "(a) Multi-Metric Causal Retrieval Benchmark (N=16)"
+        title_b = "(b) Радарная диаграмма качества поиска" if is_ru else "(b) Retrieval Quality Radar Profile"
+
+    ax0.set_title(title_a, fontweight="bold", pad=12)
     ax0.set_xticks(x)
-    ax0.set_xticklabels(categories, fontsize=8.6 if is_ru else 9.0)
-    # Increased ylim to 138 so legend at top-left NEVER touches or overlaps bars
-    ax0.set_ylim(0, 138)
-    ax0.legend(frameon=True, loc="upper left", ncol=2, framealpha=0.95, fontsize=8.5)
+    ax0.set_xticklabels(cat_labels, fontsize=8.6 if is_ru else 9.0)
+    ax0.set_ylim(0, 128)
+    ax0.legend(frameon=True, loc="upper left", ncol=2, framealpha=0.95, fontsize=8.0)
     ax0.spines["top"].set_visible(False)
     ax0.spines["right"].set_visible(False)
 
@@ -379,38 +490,26 @@ def plot_ragas_evaluation_radar(
     angles = np.linspace(0, 2 * np.pi, num_vars, endpoint=False).tolist()
     angles += angles[:1]
 
-    cos_plot = cosine_scores + cosine_scores[:1]
-    grag_plot = graphrag_scores + graphrag_scores[:1]
-    ode_plot = ode_scores + ode_scores[:1]
-    neural_plot = neural_ode_scores + neural_ode_scores[:1]
-
     ax1 = fig.add_subplot(1, 2, 2, polar=True)
     ax1.set_theta_offset(np.pi / 2)
     ax1.set_theta_direction(-1)
 
-    ax1.plot(angles, cos_plot, color="#ff7f0e", linewidth=1.8, label="Cosine RAG", zorder=3)
-    ax1.fill(angles, cos_plot, color="#ff7f0e", alpha=0.10, zorder=2)
+    for key, label, col in active_methods:
+        vals = list(scores_map[key])
+        plot_vals = vals + vals[:1]
+        lw = 2.2 if "ODE" in key else 1.7
+        alpha_fill = 0.18 if "ODE" in key else 0.08
+        ax1.plot(angles, plot_vals, color=col, linewidth=lw, label=label, zorder=4 if "ODE" in key else 3)
+        ax1.fill(angles, plot_vals, color=col, alpha=alpha_fill, zorder=2)
 
-    ax1.plot(angles, grag_plot, color="#1f77b4", linewidth=1.8, label="Louvain GraphRAG", zorder=3)
-    ax1.fill(angles, grag_plot, color="#1f77b4", alpha=0.10, zorder=2)
-
-    ax1.plot(angles, ode_plot, color="#2ca02c", linewidth=2.0, label="Linear Causal ODE", zorder=4)
-    ax1.fill(angles, ode_plot, color="#2ca02c", alpha=0.15, zorder=2)
-
-    ax1.plot(angles, neural_plot, color="#9467bd", linewidth=2.2, label="Neural Graph ODE", zorder=5)
-    ax1.fill(angles, neural_plot, color="#9467bd", alpha=0.20, zorder=2)
-
-    # Angular category labels
-    ax1.set_thetagrids(np.degrees(angles[:-1]), categories, fontsize=8.6 if is_ru else 9.0)
+    ax1.set_thetagrids(np.degrees(angles[:-1]), cat_labels, fontsize=8.6 if is_ru else 9.0)
     ax1.tick_params(axis="x", pad=24)
 
-    # Concentric radial rings
     r_ticks = [20, 40, 60, 80, 100]
     ax1.set_rgrids(r_ticks)
     ax1.set_yticklabels([])
     ax1.set_ylim(0, 108)
 
-    # Radial tick value annotations along vertical axis
     for r in r_ticks:
         ax1.text(
             0.0,
@@ -425,12 +524,8 @@ def plot_ragas_evaluation_radar(
             bbox=dict(boxstyle="round,pad=0.2", facecolor="white", edgecolor="#4a5568", linewidth=0.8, alpha=1.0),
         )
 
-    ax1.set_title(
-        "(b) Радарное сравнение (LLM-as-a-Judge)" if is_ru else "(b) LLM-as-a-Judge Radar Comparison",
-        fontweight="bold",
-        pad=25,
-    )
-    ax1.legend(loc="upper right", bbox_to_anchor=(1.36, 1.12), frameon=True, fontsize=8.5)
+    ax1.set_title(title_b, fontweight="bold", pad=25)
+    ax1.legend(loc="upper right", bbox_to_anchor=(1.38, 1.12), frameon=True, fontsize=8.0)
 
     plt.tight_layout()
     return save_figure_bundle(fig, output_dir, filename_stem)
@@ -476,9 +571,9 @@ def plot_laplacian_spectrum(
     for j in range(min(n, 30)):
         center = d_in[j]
         radius = np.sum(np.abs(L[:, j])) - np.abs(L[j, j])
-        circle = plt.Circle((center, 0), radius, color="#1f77b4", alpha=0.04, fill=True)
+        circle = plt.Circle((center, 0), radius, color="#1f77b4", alpha=0.015, fill=True)
         ax.add_patch(circle)
-        circle_edge = plt.Circle((center, 0), radius, color="#1f77b4", alpha=0.15, fill=False, linestyle=":")
+        circle_edge = plt.Circle((center, 0), radius, color="#1f77b4", alpha=0.14, fill=False, linestyle=":")
         ax.add_patch(circle_edge)
 
     # Plot real/imaginary axes
@@ -538,14 +633,13 @@ def generate_all_paper_figures(
     output_dir: Union[str, Path] = "figures",
     lang: str = "both",
 ) -> Dict[str, tuple[Path, Path]]:
-    """Generate the complete publication figure suite in both vector PDF and 300 DPI PNG.
-    
+    """Generate the complete figure suite in vector PDF and 300 DPI PNG from live runs.
+
     Supports English ('en'), Russian ('ru'), or both ('both').
     When 'both' is requested:
-      - English figures are saved to `figures/figX_...`
-      - Russian figures are saved to `figures/figX_..._ru` AND `figures/ru/figX_...`
+      - English figures are saved to `<output_dir>/figX_...`
+      - Russian figures are saved strictly to `<output_dir>/ru/figX_...`
     """
-    import shutil
     from .benchmarks import generate_synthetic_benchmark_graph
     from .laplacian import compute_directed_laplacian
     from .ode_solver import solve_cauchy_ode
@@ -553,14 +647,13 @@ def generate_all_paper_figures(
     out_d = Path(output_dir)
     out_d.mkdir(parents=True, exist_ok=True)
     ru_d = out_d / "ru"
-    ru_d.mkdir(parents=True, exist_ok=True)
 
     generated: Dict[str, tuple[Path, Path]] = {}
-
     target_langs = ["en", "ru"] if lang == "both" else [lang]
 
-    # Pre-compute solution for Figure 1 once
+    # Pre-compute live solutions and benchmarks once
     cache_path = Path("causal_rag_transformer_cache.pkl")
+    L_real: Optional[np.ndarray] = None
     if cache_path.is_file():
         from . import CausalGraphRAG
         rag = CausalGraphRAG.from_cache(cache_path)
@@ -569,6 +662,7 @@ def generate_all_paper_figures(
         query_emb = rag.node_embeddings[target_idx]
         sol1 = rag.query(query_emb, top_seeds=3, temperature=0.1)
         node_names1 = rag.node_names
+        L_real = rag.laplacian.dense
     else:
         bench_data = generate_synthetic_benchmark_graph(n_nodes=50, chain_length=7, num_distractors=10)
         G_syn = bench_data["graph"]
@@ -577,81 +671,60 @@ def generate_all_paper_figures(
         x0 = np.zeros(len(node_names1))
         x0[bench_data["symptom_idx"]] = 1.0  # Symptom node
         sol1 = solve_cauchy_ode(L_syn, x0, kappa=1.4, t_max=4.0, steps=100)
+        L_real = L_syn
+
+    live_data = _compute_live_benchmark_data()
 
     for current_lang in target_langs:
         is_ru = current_lang == "ru"
-        suffix = "_ru" if is_ru and lang == "both" else ""
+        target_dir = ru_d if (is_ru and lang == "both") else out_d
+        target_dir.mkdir(parents=True, exist_ok=True)
 
         # 1. Figure 1: Diffusion Dynamics & Conservation
-        stem1 = f"fig1_diffusion_dynamics{suffix}"
         pdf1, png1 = plot_diffusion_dynamics(
             sol1,
             node_names=node_names1,
-            output_dir=out_d,
-            filename_stem=stem1,
+            output_dir=target_dir,
+            filename_stem="fig1_diffusion_dynamics",
             lang=current_lang,
         )
         generated[f"fig1_diffusion_dynamics_{current_lang}"] = (pdf1, png1)
 
         # 2. Figure 2: Retrieval Benchmarks & Distractor Resilience
-        stem2 = f"fig2_retrieval_benchmarks{suffix}"
         pdf2, png2 = plot_retrieval_benchmark_comparison(
-            output_dir=out_d,
-            filename_stem=stem2,
+            output_dir=target_dir,
+            filename_stem="fig2_retrieval_benchmarks",
             lang=current_lang,
+            live_data=live_data,
         )
         generated[f"fig2_retrieval_benchmarks_{current_lang}"] = (pdf2, png2)
 
-        # 3. Figure 3: RAGAS Radar Evaluation
-        stem3 = f"fig3_ragas_radar_evaluation{suffix}"
+        # 3. Figure 3: Multi-Metric Retrieval Radar
         pdf3, png3 = plot_ragas_evaluation_radar(
-            output_dir=out_d,
-            filename_stem=stem3,
+            output_dir=target_dir,
+            filename_stem="fig3_ragas_radar_evaluation",
             lang=current_lang,
+            live_data=live_data,
         )
         generated[f"fig3_ragas_radar_evaluation_{current_lang}"] = (pdf3, png3)
 
         # 4. Figure 4: Laplacian Complex Spectrum & Stability
-        stem4 = f"fig4_laplacian_spectrum{suffix}"
         pdf4, png4 = plot_laplacian_spectrum(
-            output_dir=out_d,
-            filename_stem=stem4,
+            L_matrix=L_real,
+            output_dir=target_dir,
+            filename_stem="fig4_laplacian_spectrum",
             lang=current_lang,
         )
         generated[f"fig4_laplacian_spectrum_{current_lang}"] = (pdf4, png4)
 
-        # If Russian, also mirror directly into figures/ru/ without suffix
-        if is_ru:
-            for stem, pdf_p, png_p in [
-                ("fig1_diffusion_dynamics", pdf1, png1),
-                ("fig2_retrieval_benchmarks", pdf2, png2),
-                ("fig3_ragas_radar_evaluation", pdf3, png3),
-                ("fig4_laplacian_spectrum", pdf4, png4),
-            ]:
-                ru_pdf = ru_d / f"{stem}.pdf"
-                ru_png = ru_d / f"{stem}.png"
-                shutil.copyfile(pdf_p, ru_pdf)
-                shutil.copyfile(png_p, ru_png)
-                generated[f"{stem}_ru_folder"] = (ru_pdf, ru_png)
-
-    # For backward compatibility, also populate un-suffixed keys if en was generated
-    if "fig1_diffusion_dynamics_en" in generated:
-        generated["fig1_diffusion_dynamics"] = generated["fig1_diffusion_dynamics_en"]
-        generated["fig2_retrieval_benchmarks"] = generated["fig2_retrieval_benchmarks_en"]
-        generated["fig3_ragas_radar_evaluation"] = generated["fig3_ragas_radar_evaluation_en"]
-        generated["fig4_laplacian_spectrum"] = generated["fig4_laplacian_spectrum_en"]
-
-    # Mirror to paper/figures when generating main repo figures
-    paper_fig_dir = Path("paper/figures")
-    if out_d.resolve() == Path("figures").resolve() and paper_fig_dir.is_dir():
-        paper_ru_dir = paper_fig_dir / "ru"
-        paper_ru_dir.mkdir(parents=True, exist_ok=True)
-        for f in out_d.glob("*.*"):
-            if f.is_file():
-                shutil.copy2(f, paper_fig_dir / f.name)
-        if ru_d.is_dir():
-            for f in ru_d.glob("*.*"):
-                if f.is_file():
-                    shutil.copy2(f, paper_ru_dir / f.name)
+    # Populate un-suffixed convenience keys matching English (or single-language) output
+    base_lang = "en" if "fig1_diffusion_dynamics_en" in generated else target_langs[0]
+    for stem in (
+        "fig1_diffusion_dynamics",
+        "fig2_retrieval_benchmarks",
+        "fig3_ragas_radar_evaluation",
+        "fig4_laplacian_spectrum",
+    ):
+        generated[stem] = generated[f"{stem}_{base_lang}"]
 
     return generated
